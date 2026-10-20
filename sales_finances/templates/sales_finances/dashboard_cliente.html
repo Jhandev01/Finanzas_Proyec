@@ -1,0 +1,379 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Mi cuenta{% endblock %}
+
+{% block content %}
+{% if sin_cliente %}
+<div class="mx-auto max-w-xl rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
+  <svg class="mx-auto h-12 w-12 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+  </svg>
+  <h2 class="mt-3 text-xl font-bold text-gray-900">Tu usuario no tiene una cuenta de cliente</h2>
+  <p class="mt-2 text-sm text-gray-500">Esta sección es para clientes con crédito en una tienda. Si eres cliente, pide al administrador de tu tienda que vincule tu cuenta.</p>
+</div>
+{% else %}
+<div class="mx-auto max-w-6xl space-y-5">
+
+  {# ==================== ENCABEZADO ==================== #}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-sm text-gray-500">{{ cliente.tienda.nombre }} · Mi cuenta</p>
+      <h1 class="text-2xl font-bold text-gray-900">Hola, {{ cliente.nombres }}</h1>
+    </div>
+    {% if en_mora %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-700">● Pago atrasado</span>
+    {% elif fecha_pago %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700">● Al día</span>
+    {% else %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-600">Sin deudas</span>
+    {% endif %}
+  </div>
+
+  {# ==================== PRÓXIMO PAGO + RESUMEN ==================== #}
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+    <section class="flex flex-wrap items-center gap-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm lg:col-span-2">
+      <svg width="128" height="128" viewBox="0 0 120 120" role="img"
+           aria-label="{% if en_mora %}Pago atrasado {{ dias_atraso }} días{% elif fecha_pago %}Faltan {{ dias_restantes }} días para tu pago{% else %}Sin pagos pendientes{% endif %}">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#E5E7EB" stroke-width="10"/>
+        {% if fecha_pago %}
+        <circle cx="60" cy="60" r="50" fill="none" stroke="{% if en_mora %}#DC2626{% else %}#2563EB{% endif %}" stroke-width="10"
+                stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="{{ anillo_offset }}" transform="rotate(-90 60 60)"/>
+        {% endif %}
+        {% if en_mora %}
+          <text x="60" y="58" text-anchor="middle" font-size="28" font-weight="700" fill="#DC2626">{{ dias_atraso }}</text>
+          <text x="60" y="78" text-anchor="middle" font-size="11" fill="#6B7280">días de atraso</text>
+        {% elif fecha_pago %}
+          <text x="60" y="58" text-anchor="middle" font-size="28" font-weight="700" fill="#111827">{{ dias_restantes }}</text>
+          <text x="60" y="78" text-anchor="middle" font-size="11" fill="#6B7280">día{{ dias_restantes|pluralize }}</text>
+        {% else %}
+          <text x="60" y="66" text-anchor="middle" font-size="14" font-weight="600" fill="#6B7280">Sin pagos</text>
+        {% endif %}
+      </svg>
+
+      <div class="min-w-[220px] flex-1">
+        {% if fecha_pago %}
+          <p class="text-sm text-gray-500">
+            {% if en_mora %}Pagar lo antes posible{% else %}Pagar hasta el {{ fecha_pago_texto }}{% endif %}
+          </p>
+          <p class="mt-1 text-4xl font-bold {% if en_mora %}text-red-600{% else %}text-gray-900{% endif %}">S/ {{ a_pagar|floatformat:2 }}</p>
+          <div class="mt-3 flex flex-wrap gap-2 text-xs">
+            <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-700">{{ cantidad_a_pagar }} pago{{ cantidad_a_pagar|pluralize }} este mes</span>
+            <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-700">Interés incluido</span>
+            <span class="rounded-full px-3 py-1 {% if mora > 0 %}bg-red-100 text-red-700{% else %}bg-gray-100 text-gray-700{% endif %}">Mora S/ {{ mora|floatformat:2 }}</span>
+          </div>
+          <p class="mt-3 text-xs text-gray-500">No se aceptan pagos parciales: el día de pago se cancela el monto completo.</p>
+        {% else %}
+          <p class="text-sm text-gray-500">No tienes pagos pendientes</p>
+          <p class="mt-1 text-4xl font-bold text-gray-900">S/ 0.00</p>
+          <p class="mt-3 text-xs text-gray-500">Usa el simulador para planificar tu próxima compra.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 gap-5">
+      <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        <p class="text-sm text-gray-500">Deuda total</p>
+        <p class="mt-1 text-2xl font-bold text-gray-900">S/ {{ deuda_total|floatformat:2 }}</p>
+        <p class="mt-1 text-xs text-gray-400">{{ cantidad_pendiente }} pago{{ cantidad_pendiente|pluralize }} por realizar</p>
+      </section>
+      <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        <p class="text-sm text-gray-500">Crédito disponible</p>
+        <p class="mt-1 text-2xl font-bold text-gray-900" id="credito-disponible">S/ {{ disponible|floatformat:2 }}</p>
+        <div class="mt-2 flex h-2 overflow-hidden rounded-full bg-gray-200">
+          <div class="bg-blue-600" style="width: {{ porcentaje_usado }}%"></div>
+          <div id="credito-simulado" class="bg-emerald-400 transition-all" style="width: 0%"></div>
+        </div>
+        <p class="mt-1 text-xs text-gray-400" id="credito-texto">{{ porcentaje_usado }}% usado de S/ {{ cliente.limite_credito|floatformat:2 }}</p>
+      </section>
+    </div>
+  </div>
+
+  {# ==================== SIMULADOR + CUÁNDO PAGO ==================== #}
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <section id="simulador" class="scroll-mt-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-gray-900">¿Puedo comprar?</h2>
+      <p class="mb-4 text-xs text-gray-500">Tasa pactada: {{ tasa_texto }}. Simula una compra hecha hoy.</p>
+
+      <label for="sim-monto" class="text-sm font-medium text-gray-700">Monto de la compra</label>
+      <div class="mt-1 mb-4 flex items-center gap-3">
+        <input type="range" id="sim-monto" min="0" max="{{ cliente.limite_credito|floatformat:0 }}" step="10" value="0" class="flex-1 accent-blue-600">
+        <span id="sim-monto-texto" class="w-24 text-right text-sm font-semibold text-gray-900">S/ 0</span>
+      </div>
+
+      <label for="sim-cuotas" class="text-sm font-medium text-gray-700">Pagar en</label>
+      <select id="sim-cuotas" class="mt-1 mb-4 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+        {% for op in opciones_cuotas %}<option value="{{ op.valor }}">{{ op.texto }}</option>{% endfor %}
+      </select>
+
+      <div id="sim-resultado" class="rounded-lg bg-gray-50 px-4 py-3" aria-live="polite">
+        <p id="sim-titulo" class="text-sm font-medium text-gray-600">Mueve la barra para simular</p>
+        <p id="sim-monto-cuota" class="mt-0.5 text-2xl font-bold text-gray-900">—</p>
+        <p id="sim-detalle" class="mt-0.5 text-xs text-gray-500">Verás cuánto pagarías y si te alcanza el crédito.</p>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-gray-900">¿Cuándo pagaría lo que compre hoy?</h2>
+      <p class="mb-4 text-xs text-gray-500">Así funcionan tus fechas de corte y de pago.</p>
+      <ol class="relative ml-3 space-y-5 border-l-2 border-dashed border-gray-200">
+        <li class="ml-6">
+          <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-gray-400 ring-2 ring-gray-200"></span>
+          <p class="text-sm font-semibold text-gray-900">Hoy, {{ compra_hoy.hoy }}</p>
+          <p class="text-xs text-gray-500">Compras en la tienda al fiado.</p>
+        </li>
+        <li class="ml-6">
+          <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-amber-400 ring-2 ring-amber-100"></span>
+          <p class="text-sm font-semibold text-gray-900">Corte: {{ compra_hoy.corte }}</p>
+          <p class="text-xs text-gray-500">Se cierra el ciclo: todo lo que compres hasta ese día entra en el mismo pago. Lo que compres después, pasa al ciclo siguiente.</p>
+        </li>
+        <li class="ml-6">
+          <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-blue-600 ring-2 ring-blue-100"></span>
+          <p class="text-sm font-semibold text-gray-900">Pago a fin de mes: {{ compra_hoy.fin_mes }}</p>
+          <p class="text-xs text-gray-500">Pagas todo en un solo pago, con el interés de los días transcurridos.</p>
+        </li>
+        {% if compra_hoy.puede_cuotas %}
+        <li class="ml-6">
+          <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500 ring-2 ring-emerald-100"></span>
+          <p class="text-sm font-semibold text-gray-900">Primera cuota: {{ compra_hoy.primera_cuota }}</p>
+          <p class="text-xs text-gray-500">Luego, una cuota cada día {{ dia_pago }} de los meses siguientes.{% if compra_hoy.dias_gracia %} Los {{ compra_hoy.dias_gracia }} días hasta el corte son de gracia: su interés se suma a la deuda antes de calcular la cuota.{% endif %}</p>
+        </li>
+        {% endif %}
+      </ol>
+    </section>
+  </div>
+
+  {# ==================== CALENDARIO DE 3 MESES ==================== #}
+  <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-gray-900">Tu calendario de pagos</h2>
+        <p class="text-xs text-gray-500">Se amplía sola para mostrar todas las fechas de pago, también las de una compra simulada. Pasa el mouse sobre un día marcado para ver el detalle.</p>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs text-gray-600">
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-amber-100 ring-1 ring-amber-300"></span>Corte</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-blue-600"></span>Pago</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded ring-2 ring-blue-300"></span>Día de pago pactado</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-red-600"></span>Atrasado</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-emerald-300"></span>Compra simulada</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded ring-2 ring-gray-500"></span>Hoy</span>
+      </div>
+    </div>
+    <div id="calendario" data-visibles="{{ meses_visibles }}" class="grid grid-cols-1 gap-6 md:grid-cols-3">
+      {% for mes in meses_calendario %}
+        <div class="mes-cal{% if mes.oculto %} hidden{% endif %}" data-clave="{{ mes.clave }}">
+          <p class="mb-2 text-sm font-semibold text-gray-900">{{ mes.titulo }}</p>
+          <div class="grid grid-cols-7 gap-1 text-center text-xs">
+            {% for d in "LMMJVSD" %}<span class="py-1 font-medium text-gray-400">{{ d }}</span>{% endfor %}
+            {% for semana in mes.semanas %}{% for c in semana %}
+              {% if c.dia == 0 %}<span></span>{% else %}
+                <span data-fecha="{{ c.iso }}" title="{{ c.titulo }}" class="dia rounded-md py-1.5 {% if c.tipo == 'vencido' %}bg-red-600 font-semibold text-white{% elif c.tipo == 'pago' %}bg-blue-600 font-semibold text-white{% elif c.tipo == 'corte' %}bg-amber-100 font-semibold text-amber-800{% elif c.tipo == 'pactado' %}font-semibold text-blue-700 ring-2 ring-inset ring-blue-300{% else %}text-gray-700{% endif %}{% if c.hoy %} outline outline-2 outline-offset-1 outline-gray-500{% endif %}">{{ c.dia }}</span>
+              {% endif %}
+            {% endfor %}{% endfor %}
+          </div>
+          <ul class="mt-3 space-y-1 text-xs">
+            <li class="text-gray-500">Corte: {{ mes.corte }}</li>
+            {% for p in mes.pagos %}
+              <li class="flex justify-between {% if p.vencido %}font-medium text-red-600{% else %}text-gray-700{% endif %}"><span>{% if p.vencido %}Atrasado · {% endif %}Pago {{ p.etiqueta }}</span><span class="font-semibold">S/ {{ p.monto|floatformat:2 }}</span></li>
+            {% empty %}
+              <li class="text-gray-400">Sin pagos este mes.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ==================== PRÓXIMOS PAGOS ==================== #}
+  <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-3">
+      <h2 class="text-base font-semibold text-gray-900">Tus próximos pagos</h2>
+      <div class="flex gap-4 text-xs text-gray-500">
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-blue-600"></span>Ya comprometido</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-emerald-400"></span>Con la compra simulada</span>
+      </div>
+    </div>
+    <div class="mt-4 overflow-x-auto pb-1">
+      <div id="barras" class="grid h-44 items-end gap-3"></div>
+    </div>
+    <p id="barras-nota" class="mt-2 text-xs text-gray-400"></p>
+  </section>
+
+  {# ==================== ÚLTIMAS COMPRAS ==================== #}
+  <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+    <h2 class="mb-3 text-base font-semibold text-gray-900">Tus últimas compras</h2>
+    <div class="divide-y divide-gray-100">
+      {% for venta in ultimas_ventas %}
+        <div class="flex items-center justify-between py-3">
+          <div>
+            <p class="text-sm font-medium text-gray-900">{{ venta.fecha_hora|date:"d/m/Y" }}</p>
+            <p class="text-xs text-gray-500">{{ venta.get_tipo_pago_display }}{% if venta.tipo_pago == 'CUOTAS' %} · {{ venta.num_cuotas }} cuotas{% endif %}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-sm font-semibold text-gray-900">S/ {{ venta.monto_total|floatformat:2 }}</p>
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-medium
+              {% if venta.estado == 'PAGADA' %}bg-green-100 text-green-700
+              {% elif venta.estado == 'MORA' %}bg-red-100 text-red-700
+              {% else %}bg-amber-100 text-amber-800{% endif %}">{{ venta.get_estado_display }}</span>
+          </div>
+        </div>
+      {% empty %}
+        <p class="py-6 text-center text-sm text-gray-500">Aún no tienes compras registradas.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{{ panel_datos|json_script:"panel-datos" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if not sin_cliente %}
+<script>
+(function () {
+  const datos = JSON.parse(document.getElementById('panel-datos').textContent);
+  const urlSimular = "{% url 'sales_finances:simular_compra' %}";
+  const $ = (id) => document.getElementById(id);
+  const soles = (v) => 'S/ ' + Number(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function dibujarBarras(simulados) {
+    const sim = simulados || {};
+    const todos = datos.proximosPagos;
+    const totalesTodos = todos.map((m) => m.monto + (sim[m.clave] || 0));
+    // Mínimo 6 barras; se amplía hasta el último mes que tenga algún pago.
+    let ultimo = 0;
+    totalesTodos.forEach((t, i) => { if (t > 0) ultimo = i; });
+    const cantidad = Math.max(6, ultimo + 1);
+    const meses = todos.slice(0, cantidad);
+    const totales = totalesTodos.slice(0, cantidad);
+    const maximo = Math.max(100, ...totales);
+    const cont = $('barras');
+    cont.style.gridTemplateColumns = 'repeat(' + cantidad + ', minmax(64px, 1fr))';
+    cont.innerHTML = meses.map((m, i) => {
+      const extra = sim[m.clave] || 0;
+      const altoBase = (m.monto / maximo) * 130;
+      const altoSim = (extra / maximo) * 130;
+      const texto = totales[i] > 0 ? soles(totales[i]) : '—';
+      return '<div class="flex h-full flex-col items-center justify-end">' +
+        '<span class="mb-1 text-[11px] text-gray-500">' + texto + '</span>' +
+        '<div class="w-3/4 bg-emerald-400 ' + (altoSim > 0 ? 'rounded-t-md' : '') + '" style="height:' + altoSim.toFixed(1) + 'px"></div>' +
+        '<div class="w-3/4 bg-blue-600 ' + (altoSim > 0 ? '' : 'rounded-t-md') + '" style="height:' + altoBase.toFixed(1) + 'px"></div>' +
+        '<span class="mt-2 text-xs ' + (i === 0 ? 'font-semibold text-gray-900' : 'text-gray-500') + '">' + m.etiqueta + '</span></div>';
+    }).join('');
+  }
+
+  function pintarResultado(tono, titulo, monto, detalle) {
+    const tonos = {
+      neutro: ['bg-gray-50', 'text-gray-600', 'text-gray-900'],
+      ok: ['bg-emerald-50', 'text-emerald-700', 'text-emerald-800'],
+      error: ['bg-red-50', 'text-red-700', 'text-red-800'],
+    }[tono];
+    $('sim-resultado').className = 'rounded-lg px-4 py-3 ' + tonos[0];
+    $('sim-titulo').className = 'text-sm font-medium ' + tonos[1];
+    $('sim-monto-cuota').className = 'mt-0.5 text-2xl font-bold ' + tonos[2];
+    $('sim-detalle').className = 'mt-0.5 text-xs ' + tonos[1];
+    $('sim-titulo').textContent = titulo;
+    $('sim-monto-cuota').textContent = monto;
+    $('sim-detalle').textContent = detalle;
+  }
+
+  function actualizarCredito(montoSimulado) {
+    const pct = datos.limite > 0 ? (montoSimulado / datos.limite) * 100 : 0;
+    $('credito-simulado').style.width = pct.toFixed(1) + '%';
+    const usadoPct = datos.limite > 0 ? Math.round(((datos.usado + montoSimulado) / datos.limite) * 100) : 0;
+    $('credito-disponible').textContent = montoSimulado > 0
+      ? soles(datos.disponible - montoSimulado) + ' tras la compra'
+      : soles(datos.disponible);
+    $('credito-texto').textContent = usadoPct + '% usado de ' + soles(datos.limite);
+  }
+
+  let marcados = [];
+  function ajustarCalendario(fechas) {
+    const meses = Array.from(document.querySelectorAll('#calendario .mes-cal'));
+    const base = Number($('calendario').dataset.visibles) || 3;
+    let hasta = base - 1;
+    fechas.forEach((f) => {
+      const i = meses.findIndex((m) => m.dataset.clave === f.slice(0, 7));
+      if (i > hasta) hasta = i;
+    });
+    meses.forEach((m, i) => m.classList.toggle('hidden', i > hasta));
+  }
+
+  function marcarSimulados(fechas) {
+    ajustarCalendario(fechas);
+    marcados.forEach((el) => { el.style.boxShadow = ''; el.style.backgroundColor = ''; el.style.color = ''; });
+    marcados = [];
+    fechas.forEach((f) => {
+      const el = document.querySelector('.dia[data-fecha="' + f + '"]');
+      if (!el) return;
+      el.style.boxShadow = 'inset 0 0 0 2px #10b981';
+      if (!/bg-(blue|red)-600/.test(el.className)) { el.style.backgroundColor = '#a7f3d0'; el.style.color = '#065f46'; }
+      marcados.push(el);
+    });
+  }
+
+  let temporizador = null;
+  let pedidoActual = 0;
+
+  function simular() {
+    const monto = Number($('sim-monto').value);
+    const cuotas = Number($('sim-cuotas').value);
+    $('sim-monto-texto').textContent = 'S/ ' + monto.toLocaleString('es-PE');
+    if (monto <= 0) {
+      pintarResultado('neutro', 'Mueve la barra para simular', '—', 'Verás cuánto pagarías y si te alcanza el crédito.');
+      marcarSimulados([]);
+      actualizarCredito(0);
+      dibujarBarras({});
+      $('barras-nota').textContent = '';
+      return;
+    }
+    clearTimeout(temporizador);
+    temporizador = setTimeout(async () => {
+      const numero = ++pedidoActual;
+      try {
+        const resp = await fetch(urlSimular + '?monto=' + monto + '&cuotas=' + cuotas, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+        let r;
+        try { r = await resp.json(); }
+        catch (e) { r = { ok: false, titulo: 'No se pudo simular', mensaje: 'El servidor respondió con un error (código ' + resp.status + ').' }; }
+        if (numero !== pedidoActual) return;
+        if (!r.ok) {
+          pintarResultado('error', r.titulo || 'No se pudo simular', '—', r.mensaje || 'Inténtalo de nuevo.');
+          marcarSimulados([]);
+          actualizarCredito(0);
+          dibujarBarras({});
+          $('barras-nota').textContent = '';
+          return;
+        }
+        const sim = {};
+        let fuera = 0;
+        const claves = datos.proximosPagos.map((m) => m.clave);
+        r.pagos.forEach((p) => {
+          const clave = p.fecha.slice(0, 7);
+          if (claves.includes(clave)) sim[clave] = (sim[clave] || 0) + p.monto;
+          else fuera += 1;
+        });
+        const primero = r.pagos[0];
+        const titulo = r.cuotas === 1 ? 'Te alcanza: pago único' : 'Te alcanza: ' + r.cuotas + ' cuotas';
+        const monto1 = r.cuotas === 1 ? soles(primero.monto) + ' el ' + primero.etiqueta : soles(primero.monto) + ' al mes';
+        let detalle = 'Interés total estimado: ' + soles(r.interes_total) + '.';
+        if (r.cuotas > 1) detalle += ' Primera cuota el ' + primero.etiqueta + '.';
+        if (r.dias_gracia > 0) detalle += ' Incluye ' + r.dias_gracia + ' días de gracia.';
+        pintarResultado('ok', titulo, monto1, detalle);
+        marcarSimulados(r.pagos.map((p) => p.fecha));
+        actualizarCredito(monto);
+        dibujarBarras(sim);
+        $('barras-nota').textContent = fuera > 0 ? 'La compra simulada tiene ' + fuera + ' pago' + (fuera > 1 ? 's' : '') + ' más después de estos meses.' : '';
+      } catch (e) {
+        pintarResultado('error', 'No se pudo simular', '—', 'No hubo respuesta del servidor. Revisa que siga encendido.');
+        marcarSimulados([]);
+      }
+    }, 250);
+  }
+
+  $('sim-monto').addEventListener('input', simular);
+  $('sim-cuotas').addEventListener('change', simular);
+  dibujarBarras({});
+})();
+</script>
+{% endif %}
+{% endblock %}

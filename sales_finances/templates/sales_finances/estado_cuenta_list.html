@@ -1,0 +1,135 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Estados de cuenta{% endblock %}
+
+{% block content %}
+{% if sin_tienda %}
+<div class="mx-auto max-w-xl rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
+  <h2 class="text-xl font-bold text-gray-900">Esta sección es de cada tienda</h2>
+  <p class="mt-2 text-sm text-gray-500">Tu usuario no pertenece a ninguna tienda. Los estados de cuenta los revisa el administrador de cada tienda.</p>
+</div>
+{% else %}
+<div class="mx-auto max-w-6xl space-y-5">
+
+  {# ==================== ENCABEZADO ==================== #}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-sm text-gray-500">{{ tienda.nombre }} · Hoy, {{ hoy_texto }}</p>
+      <h1 class="text-2xl font-bold text-gray-900">Estados de cuenta</h1>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="generar_corte">
+      <button type="submit"
+              class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              title="Calcula la mora y genera el listado de pago de cada cliente a la fecha de hoy">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+        </svg>
+        Generar corte de hoy
+      </button>
+    </form>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="rounded-lg border px-4 py-3 text-sm {% if message.tags == 'success' %}border-green-200 bg-green-50 text-green-800{% else %}border-red-200 bg-red-50 text-red-800{% endif %}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {# ==================== RESUMEN ==================== #}
+  <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+    <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <p class="text-sm text-gray-500">Por cobrar este ciclo</p>
+      <p class="mt-1 text-2xl font-bold text-gray-900">S/ {{ por_cobrar|floatformat:2 }}</p>
+      <p class="mt-1 text-xs text-gray-400">{{ clientes_con_deuda }} cliente{{ clientes_con_deuda|pluralize }} con pagos pendientes</p>
+    </section>
+    <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <p class="text-sm text-gray-500">En mora</p>
+      <p class="mt-1 text-2xl font-bold {% if clientes_en_mora %}text-red-600{% else %}text-gray-900{% endif %}">{{ clientes_en_mora }} cliente{{ clientes_en_mora|pluralize }}</p>
+      <p class="mt-1 text-xs text-gray-400">S/ {{ mora_total|floatformat:2 }} de interés moratorio</p>
+    </section>
+    <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <p class="text-sm text-gray-500">Próximo vencimiento</p>
+      {% if proximo_vencimiento %}
+        <p class="mt-1 text-2xl font-bold text-gray-900">{{ proximo_vencimiento }}</p>
+        <p class="mt-1 text-xs text-gray-400">{% if dias_proximo == 0 %}Vence hoy{% else %}Falta{{ dias_proximo|pluralize:"n" }} {{ dias_proximo }} día{{ dias_proximo|pluralize }}{% endif %}</p>
+      {% else %}
+        <p class="mt-1 text-2xl font-bold text-gray-900">—</p>
+        <p class="mt-1 text-xs text-gray-400">No hay pagos por vencer</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ==================== FILTROS ==================== #}
+  <nav class="flex flex-wrap gap-2" aria-label="Filtrar por estado">
+    {% for f in filtros %}
+      <a href="?estado={{ f.clave }}"
+         class="rounded-full border px-4 py-1.5 text-sm {% if filtro == f.clave %}border-blue-600 bg-blue-600 text-white{% else %}border-gray-300 bg-white text-gray-700 hover:bg-gray-50{% endif %}">
+        {{ f.texto }} ({{ f.cantidad }})
+      </a>
+    {% endfor %}
+  </nav>
+
+  {# ==================== TABLA ==================== #}
+  <section class="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
+    <table class="min-w-full text-sm">
+      <thead class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500">
+        <tr>
+          <th class="px-5 py-3 font-medium">Cliente</th>
+          <th class="px-3 py-3 font-medium">Fecha de pago</th>
+          <th class="px-3 py-3 text-right font-medium">Capital</th>
+          <th class="px-3 py-3 text-right font-medium">Interés</th>
+          <th class="px-3 py-3 text-right font-medium">Mora</th>
+          <th class="px-3 py-3 text-right font-medium">Total a pagar</th>
+          <th class="px-3 py-3 font-medium">Estado</th>
+          <th class="px-5 py-3"><span class="sr-only">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {% for f in filas %}
+          <tr class="{% if f.estado == 'mora' %}bg-red-50/40{% endif %} hover:bg-gray-50">
+            <td class="px-5 py-3">
+              <p class="font-medium text-gray-900">{{ f.cliente.nombres }} {{ f.cliente.apellidos }}</p>
+              <p class="text-xs text-gray-500">{{ f.cliente.documento|default:"Sin documento" }}</p>
+            </td>
+            <td class="px-3 py-3 text-gray-700">{{ f.fecha_pago_texto }}</td>
+            <td class="px-3 py-3 text-right text-gray-700">{% if f.estado == 'sin_deuda' %}—{% else %}S/ {{ f.capital|floatformat:2 }}{% endif %}</td>
+            <td class="px-3 py-3 text-right text-gray-700">{% if f.estado == 'sin_deuda' %}—{% else %}S/ {{ f.interes|floatformat:2 }}{% endif %}</td>
+            <td class="px-3 py-3 text-right {% if f.mora > 0 %}font-medium text-red-600{% else %}text-gray-400{% endif %}">{% if f.mora > 0 %}S/ {{ f.mora|floatformat:2 }}{% else %}—{% endif %}</td>
+            <td class="px-3 py-3 text-right font-semibold text-gray-900">S/ {{ f.total|floatformat:2 }}</td>
+            <td class="px-3 py-3">
+              {% if f.estado == 'mora' %}
+                <span class="whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">{% if f.dias_atraso %}{{ f.dias_atraso }} día{{ f.dias_atraso|pluralize }} de atraso{% else %}Con mora{% endif %}</span>
+              {% elif f.estado == 'por_pagar' %}
+                <span class="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Por pagar</span>
+              {% else %}
+                <span class="whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">Sin deuda</span>
+              {% endif %}
+            </td>
+            <td class="whitespace-nowrap px-5 py-3 text-right">
+              <a href="{% url 'sales_finances:estado_cuenta' f.cliente.id %}" class="font-medium text-blue-600 hover:text-blue-800">Ver detalle</a>
+              {% if f.estado != 'sin_deuda' %}
+                <span class="text-gray-300">·</span>
+                <a href="{% url 'sales_finances:registrar_pago' %}?cliente_id={{ f.cliente.id }}" class="font-medium text-blue-600 hover:text-blue-800">Cobrar</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="8" class="px-5 py-12 text-center text-gray-500">
+              {% if filtro == 'todos' %}Aún no tienes clientes activos.{% else %}No hay clientes en este estado.{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <p class="text-xs text-gray-500">
+    "Total a pagar" es lo que vence en la próxima fecha de pago de cada cliente (más lo atrasado y la mora), no el saldo de las cuotas futuras.
+    Los clientes en mora aparecen primero. "Cobrar" abre Registrar pago con el cliente ya elegido.
+  </p>
+</div>
+{% endif %}
+{% endblock %}

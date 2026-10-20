@@ -1,0 +1,10 @@
+{# Uso: {% include "catalog/_campo_producto.html" with campo=form.nombre %} #}
+<div class="{% if campo.errors %}campo-error{% endif %}">
+  <label for="{{ campo.id_for_label }}" class="mb-1.5 block text-sm font-semibold text-gray-700">{{ campo.label }}</label>
+  {{ campo }}
+  {% if campo.errors %}
+    <p class="mt-1 text-xs font-medium text-red-600">{{ campo.errors.0 }}</p>
+  {% elif campo.help_text %}
+    <p class="mt-1 text-xs text-gray-500">{{ campo.help_text }}</p>
+  {% endif %}
+</div>

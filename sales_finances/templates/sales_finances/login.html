@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar sesión · Sistema Financiero CrediLocal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+    <style>
+        /* Login de CrediLocal. Es una página completa y no usa la barra del sistema.
+           Todo está en rem y el tamaño base crece con el ancho y el alto de la pantalla: se ve bien en
+           laptops pequeñas, monitores grandes y celulares. */
+        * { box-sizing: border-box; }
+        html { font-size: clamp(14px, min(0.45vw + 9.5px, 1.6vh + 1px), 21px); }
+        body { margin: 0; font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #0f172a; background: #ffffff; }
+        a { color: #1d4ed8; }
+        a:hover { color: #1e40af; }
+
+        .pagina { min-height: 100vh; min-height: 100dvh; display: flex; }
+
+        /* ---------- Panel izquierdo: lo que hace el sistema ---------- */
+        .marca { flex: 1 1 55%; min-width: 0; background: #060c1f; color: #e2e8f0; padding: clamp(1.5rem, 3.5vw, 4rem); display: flex; flex-direction: column; gap: 2rem; }
+        .logo { display: flex; align-items: center; gap: .75rem; }
+        .logo-icono { width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; }
+        .logo-texto { font-weight: 800; font-size: 1.05rem; color: #fff; }
+
+        /* El contenido del panel queda centrado en alto y en ancho */
+        .centro { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2rem; width: 100%; max-width: 36rem; margin-inline: auto; }
+        .sobretitulo { font-size: .75rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #93c5fd; }
+        .marca h2 { margin: .75rem 0 0; font-size: 2.25rem; line-height: 1.15; font-weight: 800; color: #fff; }
+
+        .ejemplo { background: #0f1a35; border: 1px solid #1e293b; border-radius: 1.1rem; padding: 1.5rem; }
+        .ejemplo-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: baseline; }
+        .ejemplo-titulo { font-size: .95rem; font-weight: 800; color: #fff; }
+        .ejemplo-nota { font-size: .75rem; color: #94a3b8; }
+        .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-top: 1.1rem; }
+        .cifra { background: #060c1f; border-radius: .75rem; padding: .75rem .85rem; min-width: 0; }
+        .cifra-titulo { font-size: .7rem; font-weight: 700; color: #94a3b8; }
+        .cifra-valor { font-size: 1.05rem; font-weight: 800; color: #fff; margin-top: .2rem; overflow-wrap: anywhere; }
+
+        .cuotas { margin-top: 1.25rem; display: flex; flex-direction: column; gap: .9rem; }
+        .cuota-linea { display: flex; justify-content: space-between; gap: .5rem; font-size: .75rem; font-weight: 700; margin-bottom: .4rem; }
+        .cuota-linea strong { color: #fff; }
+        .cuota-linea span { color: #94a3b8; }
+        .barra-total { display: flex; height: .75rem; border-radius: 999px; overflow: hidden; background: #1e293b; }
+        .barra-interes { min-width: 4px; background: #fbbf24; }
+        .barra-capital { background: #3b82f6; }
+        .cuota-detalle { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; margin-top: .3rem; color: #cbd5e1; }
+        .ejemplo-pie { margin-top: 1rem; font-size: .75rem; color: #94a3b8; line-height: 1.5; }
+
+        .insignias { display: flex; flex-wrap: wrap; gap: .6rem; }
+        .insignia { padding: .5rem .9rem; border-radius: 999px; border: 1px solid #334155; font-size: .75rem; font-weight: 700; color: #e2e8f0; }
+        .curso { font-size: .75rem; color: #94a3b8; }
+
+        /* Animación suave de las barras (se apaga si el usuario pide menos movimiento) */
+        @keyframes crecer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        @keyframes subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .barra-interes, .barra-capital { transform-origin: left center; animation: crecer .9s cubic-bezier(.2, .7, .2, 1) both; }
+        .cuota { animation: subir .6s ease-out both; }
+        @media (prefers-reduced-motion: reduce) { .barra-interes, .barra-capital, .cuota { animation: none; } }
+
+        /* ---------- Panel derecho: el formulario ---------- */
+        .acceso { flex: 1 1 45%; min-width: 0; display: flex; align-items: center; justify-content: center; padding: clamp(1.5rem, 4vw, 4rem); }
+        .acceso-caja { width: 100%; max-width: 25rem; }
+        .logo-movil { display: none; margin-bottom: 1.75rem; }
+        .logo-movil .logo-texto { color: #0f172a; }
+        .acceso h1 { margin: 0; font-size: 1.75rem; font-weight: 800; }
+        .acceso-sub { margin: .5rem 0 0; font-size: .95rem; color: #475569; }
+
+        .alerta { margin-top: 1.4rem; padding: .75rem .9rem; border-radius: .65rem; background: #fef2f2; border: 1px solid #fca5a5; color: #7f1d1d; font-size: .85rem; font-weight: 600; }
+        .alerta.ok { background: #f0fdf4; border-color: #86efac; color: #14532d; }
+
+        form { margin-top: 1.6rem; display: flex; flex-direction: column; gap: .9rem; }
+        label.etiqueta { display: block; font-size: .85rem; font-weight: 700; margin-bottom: .4rem; }
+        .campo { position: relative; }
+        .campo input[type="email"], .campo input[type="password"], .campo input[type="text"] {
+            width: 100%; padding: .8rem .9rem; font: inherit; font-size: 1rem; color: #0f172a;
+            background: #fff; border: 1.5px solid #94a3b8; border-radius: .65rem;
+        }
+        .campo input.con-ojo { padding-right: 3.2rem; }
+        .campo input:focus { outline: 3px solid #bfdbfe; border-color: #2563eb; }
+        .campo input[aria-invalid="true"] { border-color: #dc2626; }
+        .ojo { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); width: 2.75rem; height: 2.75rem; border: 0; background: transparent; border-radius: .5rem; color: #475569; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .ojo:hover { background: #f1f5f9; }
+        .ojo:focus-visible { outline: 3px solid #bfdbfe; }
+        .error-campo { min-height: 1.1rem; margin-top: .3rem; font-size: .75rem; font-weight: 600; color: #b91c1c; }
+        .aviso-mayus { margin-top: .1rem; font-size: .75rem; font-weight: 700; color: #92400e; }
+        .recordar { display: flex; align-items: center; gap: .65rem; font-size: .9rem; color: #334155; min-height: 2.75rem; cursor: pointer; }
+        .recordar input { width: 1.25rem; height: 1.25rem; accent-color: #2563eb; margin: 0; }
+        .boton { width: 100%; padding: .9rem; border: 0; border-radius: .65rem; background: #1d4ed8; color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; }
+        .boton:hover { background: #1e40af; }
+        .boton:focus-visible { outline: 3px solid #bfdbfe; outline-offset: 2px; }
+        .boton:disabled { opacity: .7; cursor: wait; }
+        .ayuda { margin: 1.5rem 0 0; font-size: .85rem; color: #475569; line-height: 1.5; }
+        [hidden] { display: none !important; }
+
+        /* Pantallas bajas (laptops pequeñas): se aprieta el panel izquierdo para que todo quepa */
+        @media (max-height: 780px) {
+            .marca, .centro { gap: 1.1rem; }
+            .marca h2 { font-size: 1.9rem; }
+            .cuotas { gap: .65rem; margin-top: .9rem; }
+            .ejemplo { padding: 1.1rem; }
+            .ejemplo-pie, .insignias { display: none; }
+        }
+
+        /* Tabletas y celulares: solo se ve el formulario */
+        @media (max-width: 960px) {
+            .marca { display: none; }
+            .logo-movil { display: flex; }
+            .acceso { flex-basis: 100%; padding: 2rem 1.25rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="pagina">
+
+    <section class="marca" aria-label="Qué hace CrediLocal">
+        <div class="logo">
+            <div class="logo-icono" aria-hidden="true">C</div>
+            <span class="logo-texto">Sistema Financiero CrediLocal</span>
+        </div>
+
+        <div class="centro">
+        <div>
+            <div class="sobretitulo">Crédito directo para bodegas</div>
+            <h2>Cada venta fiada, con su cronograma exacto.</h2>
+        </div>
+
+        <div class="ejemplo">
+            <div class="ejemplo-cabecera">
+                <div class="ejemplo-titulo">Venta a 3 cuotas</div>
+                <div class="ejemplo-nota">Ejemplo del sistema · TEA 10 % · 11 días de gracia</div>
+            </div>
+
+            <div class="cifras">
+                <div class="cifra"><div class="cifra-titulo">Capital</div><div class="cifra-valor">S/ 1,000.00</div></div>
+                <div class="cifra"><div class="cifra-titulo">Con gracia</div><div class="cifra-valor">S/ 1,002.92</div></div>
+                <div class="cifra"><div class="cifra-titulo">TEM (30 días)</div><div class="cifra-valor">0.7974 %</div></div>
+            </div>
+
+            <div class="cuotas">
+                <div class="cuota" style="animation-delay: .2s">
+                    <div class="cuota-linea"><strong>Cuota 1 · S/ 339.65</strong><span>Saldo: S/ 671.27</span></div>
+                    <div class="barra-total">
+                        <div class="barra-interes" style="flex: 8.00 1 0; animation-delay: .2s"></div>
+                        <div class="barra-capital" style="flex: 331.65 1 0; animation-delay: .2s"></div>
+                    </div>
+                    <div class="cuota-detalle"><span>Interés S/ 8.00</span><span>Capital S/ 331.65</span></div>
+                </div>
+                <div class="cuota" style="animation-delay: .5s">
+                    <div class="cuota-linea"><strong>Cuota 2 · S/ 339.65</strong><span>Saldo: S/ 336.97</span></div>
+                    <div class="barra-total">
+                        <div class="barra-interes" style="flex: 5.35 1 0; animation-delay: .5s"></div>
+                        <div class="barra-capital" style="flex: 334.30 1 0; animation-delay: .5s"></div>
+                    </div>
+                    <div class="cuota-detalle"><span>Interés S/ 5.35</span><span>Capital S/ 334.30</span></div>
+                </div>
+                <div class="cuota" style="animation-delay: .8s">
+                    <div class="cuota-linea"><strong>Cuota 3 · S/ 339.65</strong><span>Saldo: S/ 0.00</span></div>
+                    <div class="barra-total">
+                        <div class="barra-interes" style="flex: 2.69 1 0; animation-delay: .8s"></div>
+                        <div class="barra-capital" style="flex: 336.97 1 0; animation-delay: .8s"></div>
+                    </div>
+                    <div class="cuota-detalle"><span>Interés S/ 2.69</span><span>Capital S/ 336.97</span></div>
+                </div>
+            </div>
+            <div class="ejemplo-pie">Cada cuota paga primero el interés del saldo y el resto baja la deuda: por eso el interés disminuye y el capital crece.</div>
+        </div>
+
+        <div class="insignias">
+            <span class="insignia">Tasa nominal a efectiva</span>
+            <span class="insignia">Método francés</span>
+            <span class="insignia">Mora, interés y capital</span>
+            <span class="insignia">Año de 360 días</span>
+        </div>
+        </div>
+
+        <div class="curso">Finanzas e Ingeniería Económica · UPC</div>
+    </section>
+
+    <main class="acceso">
+        <div class="acceso-caja">
+            <div class="logo logo-movil">
+                <div class="logo-icono" aria-hidden="true">C</div>
+                <span class="logo-texto">Sistema Financiero CrediLocal</span>
+            </div>
+
+            <h1>Bienvenido de nuevo</h1>
+            <p class="acceso-sub">Ingresa con la cuenta que te dio tu administrador.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alerta {% if message.tags == 'success' %}ok{% endif %}" role="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="post" action="{% url 'login' %}" id="login-form" novalidate>
+                {% csrf_token %}
+
+                <div>
+                    <label class="etiqueta" for="email">Correo electrónico</label>
+                    <div class="campo">
+                        <input type="email" id="email" name="email" required autocomplete="username" autofocus
+                               maxlength="254" value="{{ email_previo|default:'' }}"
+                               aria-describedby="error-email">
+                    </div>
+                    <div class="error-campo" id="error-email"></div>
+                </div>
+
+                <div>
+                    <label class="etiqueta" for="password">Contraseña</label>
+                    <div class="campo">
+                        <input type="password" id="password" name="password" required autocomplete="current-password"
+                               maxlength="128" class="con-ojo" aria-describedby="error-password">
+                        <button type="button" class="ojo" id="toggle-password" aria-label="Mostrar contraseña">
+                            <svg id="icono-ver" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12C3.5 10.2 7 6 12 6s8.5 4.2 9.5 6c-1 1.8-4.5 6-9.5 6s-8.5-4.2-9.5-6z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg id="icono-ocultar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"/><path d="M10.6 6.1A10.6 10.6 0 0112 6c5 0 8.5 4.2 9.5 6-.4.8-1.3 2.1-2.6 3.3M6.6 6.7C4.5 8.1 3.1 10.2 2.5 12c1 1.8 4.5 6 9.5 6 1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 004.2 4.2"/></svg>
+                        </button>
+                    </div>
+                    <div class="error-campo" id="error-password"></div>
+                    <div class="aviso-mayus" id="aviso-mayus" hidden>Las mayúsculas están activadas.</div>
+                </div>
+
+                <label class="recordar">
+                    <input type="checkbox" name="recordar" value="1" checked>
+                    Mantener la sesión en este equipo
+                </label>
+
+                <button type="submit" class="boton" id="login-button">Iniciar sesión</button>
+            </form>
+
+            <p class="ayuda">¿No puedes entrar? Pide a tu administrador que restablezca tu acceso.</p>
+        </div>
+    </main>
+</div>
+
+<script>
+(function () {
+    var formulario = document.getElementById('login-form');
+    var correo = document.getElementById('email');
+    var clave = document.getElementById('password');
+    var botonOjo = document.getElementById('toggle-password');
+    var iconoVer = document.getElementById('icono-ver');
+    var iconoOcultar = document.getElementById('icono-ocultar');
+    var avisoMayus = document.getElementById('aviso-mayus');
+    var boton = document.getElementById('login-button');
+
+    function marcarError(campo, idError, texto) {
+        document.getElementById(idError).textContent = texto;
+        campo.setAttribute('aria-invalid', texto ? 'true' : 'false');
+    }
+
+    // Mostrar u ocultar la contraseña
+    botonOjo.addEventListener('click', function () {
+        var oculta = clave.type === 'password';
+        clave.type = oculta ? 'text' : 'password';
+        iconoVer.hidden = oculta;
+        iconoOcultar.hidden = !oculta;
+        botonOjo.setAttribute('aria-label', oculta ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    });
+
+    // Aviso de mayúsculas activadas
+    function revisarMayusculas(evento) {
+        if (evento.getModifierState) {
+            avisoMayus.hidden = !evento.getModifierState('CapsLock');
+        }
+    }
+    clave.addEventListener('keyup', revisarMayusculas);
+    clave.addEventListener('keydown', revisarMayusculas);
+    clave.addEventListener('blur', function () { avisoMayus.hidden = true; });
+
+    // Al escribir se quita el error de ese campo
+    correo.addEventListener('input', function () { marcarError(correo, 'error-email', ''); });
+    clave.addEventListener('input', function () { marcarError(clave, 'error-password', ''); });
+
+    // Revisión antes de enviar (el servidor vuelve a revisar todo)
+    formulario.addEventListener('submit', function (evento) {
+        var valor = correo.value.trim();
+        var hayError = false;
+
+        if (!valor) {
+            marcarError(correo, 'error-email', 'Escribe tu correo electrónico.');
+            hayError = true;
+        } else if (!/^\S+@\S+\.\S+$/.test(valor)) {
+            marcarError(correo, 'error-email', 'Revisa el formato, por ejemplo: nombre@tienda.com');
+            hayError = true;
+        }
+        if (!clave.value) {
+            marcarError(clave, 'error-password', 'Escribe tu contraseña.');
+            hayError = true;
+        }
+
+        if (hayError) {
+            evento.preventDefault();
+            (correo.getAttribute('aria-invalid') === 'true' ? correo : clave).focus();
+            return;
+        }
+        boton.disabled = true;
+        boton.textContent = 'Ingresando...';
+    });
+})();
+</script>
+</body>
+</html>

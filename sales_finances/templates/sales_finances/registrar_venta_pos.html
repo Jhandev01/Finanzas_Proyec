@@ -1,0 +1,451 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Registrar venta{% endblock %}
+
+{% block content %}
+{% if sin_tienda %}
+<div class="mx-auto max-w-xl rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
+  <h2 class="text-xl font-bold text-gray-900">Esta sección es de cada tienda</h2>
+  <p class="mt-2 text-sm text-gray-500">Tu usuario no pertenece a ninguna tienda, por eso no puede registrar ventas.</p>
+</div>
+{% else %}
+<form id="csrf-form" class="hidden">{% csrf_token %}</form>
+
+<div class="mx-auto max-w-7xl">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-2">
+    <div>
+      <p class="text-sm text-gray-500">Hoy, {{ hoy_texto }}</p>
+      <h1 class="text-2xl font-bold text-gray-900">Registrar venta al crédito</h1>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-5">
+
+    {# ==================== CATÁLOGO ==================== #}
+    <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm lg:col-span-3">
+      <label for="buscar-producto" class="sr-only">Buscar producto</label>
+      <div class="relative mb-4">
+        <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
+        <input id="buscar-producto" type="search" placeholder="Buscar producto por nombre o marca…" autocomplete="off"
+               class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+      </div>
+      <div id="catalogo" class="grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
+      <p id="catalogo-vacio" class="hidden py-10 text-center text-sm text-gray-500"></p>
+    </section>
+
+    {# ==================== TICKET ==================== #}
+    <section class="lg:col-span-2">
+      <div id="ticket" class="space-y-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm lg:sticky lg:top-6">
+
+        {# ---- Cliente ---- #}
+        <div>
+          <p class="mb-1.5 text-sm font-semibold text-gray-700">Cliente</p>
+          <div id="cliente-buscador" class="relative">
+            <input id="buscar-cliente" type="search" placeholder="Buscar por nombre o DNI…" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-controls="lista-clientes"
+                   class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+            <ul id="lista-clientes" role="listbox"
+                class="absolute left-0 right-0 z-20 mt-1 hidden max-h-64 overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg"></ul>
+          </div>
+          <div id="cliente-elegido" class="hidden">
+            <div class="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2.5">
+              <div id="cliente-iniciales" class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700"></div>
+              <div class="min-w-0 flex-1">
+                <p id="cliente-nombre" class="truncate text-sm font-semibold text-gray-900"></p>
+                <p id="cliente-documento" class="text-xs text-gray-500"></p>
+              </div>
+              <button id="cambiar-cliente" type="button" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Cambiar</button>
+            </div>
+            <div id="cliente-condiciones" class="mt-2 flex flex-wrap gap-1.5 text-xs"></div>
+            <p id="cliente-aviso" class="mt-2 hidden rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"></p>
+          </div>
+        </div>
+
+        {# ---- Productos del ticket ---- #}
+        <div class="border-t border-dashed border-gray-300 pt-3">
+          <div id="lineas" class="space-y-2"></div>
+          <p id="lineas-vacio" class="py-3 text-center text-sm text-gray-400">Toca un producto del catálogo para agregarlo.</p>
+          <div class="mt-3 flex items-center justify-between border-t border-dashed border-gray-300 pt-3">
+            <span class="text-sm font-semibold text-gray-700">Total</span>
+            <span id="total" class="text-lg font-bold text-gray-900">S/ 0.00</span>
+          </div>
+        </div>
+
+        {# ---- Modalidad ---- #}
+        <div>
+          <p class="mb-1.5 text-sm font-semibold text-gray-700">¿Cómo pagará?</p>
+          <div id="chips-cuotas" class="flex flex-wrap gap-2" role="radiogroup" aria-label="Modalidad de pago"></div>
+          <div id="cuotas-libres" class="mt-3 flex items-center gap-2 text-sm">
+            <span class="text-gray-500">Otro número de cuotas:</span>
+            <button id="cuotas-menos" type="button" aria-label="Menos cuotas" class="h-8 w-8 rounded-md border border-gray-300 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40">−</button>
+            <span id="cuotas-valor" class="w-7 text-center font-semibold text-gray-900">—</span>
+            <button id="cuotas-mas" type="button" aria-label="Más cuotas" class="h-8 w-8 rounded-md border border-gray-300 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40">+</button>
+            <span id="cuotas-rango" class="text-xs text-gray-400"></span>
+          </div>
+          <p id="modalidad-nota" class="mt-2 hidden text-xs text-gray-500"></p>
+        </div>
+
+        {# ---- Resultado ---- #}
+        <div id="resultado" class="rounded-lg bg-gray-50 px-4 py-3" aria-live="polite">
+          <p id="res-titulo" class="text-sm text-gray-600">Elige un cliente y agrega productos.</p>
+          <p id="res-monto" class="text-2xl font-bold text-gray-900"></p>
+          <p id="res-detalle" class="text-xs text-gray-500"></p>
+          <button id="ver-cronograma" type="button" class="mt-2 hidden text-xs font-medium text-blue-600 hover:text-blue-800">Ver cronograma</button>
+          <div id="cronograma" class="mt-2 hidden overflow-x-auto">
+            <table class="min-w-full text-xs">
+              <thead class="text-gray-500"><tr>
+                <th class="py-1 text-left font-medium">N°</th><th class="py-1 text-left font-medium">Vence</th>
+                <th class="py-1 text-right font-medium">Interés</th><th class="py-1 text-right font-medium">Amortiz.</th>
+                <th class="py-1 text-right font-medium">Cuota</th>
+              </tr></thead>
+              <tbody id="cronograma-filas" class="divide-y divide-gray-200 text-gray-700"></tbody>
+            </table>
+          </div>
+        </div>
+
+        {# ---- Crédito después de la venta ---- #}
+        <div id="credito" class="hidden">
+          <div class="flex h-2 overflow-hidden rounded-full bg-gray-200">
+            <div id="credito-usado" class="bg-blue-600"></div><div id="credito-venta" class="bg-emerald-400"></div>
+          </div>
+          <p id="credito-texto" class="mt-1 text-xs text-gray-500"></p>
+        </div>
+
+        <button id="registrar" type="button" disabled
+                class="w-full rounded-lg bg-blue-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300">
+          Registrar venta
+        </button>
+      </div>
+
+      {# ---- Venta registrada ---- #}
+      <div id="exito" class="hidden rounded-2xl border border-green-200 bg-white p-6 text-center shadow-sm">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700">
+          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <p class="mt-3 text-lg font-bold text-gray-900">Venta registrada</p>
+        <p id="exito-texto" class="mt-1 text-sm text-gray-600"></p>
+        <div class="mt-5 grid grid-cols-2 gap-3">
+          <a id="exito-estado" href="#" class="rounded-lg border border-gray-300 bg-white py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">Ver estado de cuenta</a>
+          <a href="{% url 'sales_finances:registrar_venta' %}" class="rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Nueva venta</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+{{ venta_datos|json_script:"venta-datos" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if not sin_tienda %}
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('venta-datos').textContent);
+  const URL_COTIZAR = "{% url 'sales_finances:cotizar_venta' %}";
+  const URL_CONFIRMAR = "{% url 'sales_finances:confirmar_venta' %}";
+  const URL_ESTADO = "{% url 'sales_finances:estado_cuenta' 0 %}";
+  const CSRF = document.querySelector('#csrf-form [name=csrfmiddlewaretoken]').value;
+  const $ = (id) => document.getElementById(id);
+  const soles = (v) => 'S/ ' + Number(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const estado = { cliente: null, carrito: new Map(), cuotas: 1, cotizacion: null, cargando: false, enviando: false };
+  const productoPorId = new Map(D.productos.map((p) => [p.id, p]));
+  const ICONO = '<svg class="h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.63a2.25 2.25 0 01-2.247 2.12H6.622a2.25 2.25 0 01-2.247-2.12L3.75 7.5M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>';
+
+  // ------------------------------------------------------------------ Catálogo
+  function etiquetaRegla(p) {
+    if (p.tipoVenta === 'CONTADO') return 'Solo al contado';
+    if (p.tipoCredito === 'FIN_MES') return 'Solo fin de mes';
+    if (p.tipoCredito === 'CUOTAS') return 'Solo en cuotas';
+    return '';
+  }
+
+  function dibujarCatalogo() {
+    const q = $('buscar-producto').value.trim().toLowerCase();
+    const lista = D.productos.filter((p) => !q || (p.nombre + ' ' + p.marca).toLowerCase().includes(q));
+    $('catalogo-vacio').classList.toggle('hidden', lista.length > 0);
+    $('catalogo-vacio').textContent = D.productos.length ? 'No hay productos que coincidan con la búsqueda.' : 'Aún no tienes productos activos. Regístralos en Productos.';
+    $('catalogo').innerHTML = lista.map((p) => {
+      const cant = estado.carrito.get(p.id) || 0;
+      const bloqueado = p.tipoVenta === 'CONTADO';
+      const regla = etiquetaRegla(p);
+      const imagen = p.imagen
+        ? '<img src="' + esc(p.imagen) + '" alt="" loading="lazy" class="h-full w-full object-contain p-2" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{innerHTML:window.__iconoProducto}))">'
+        : ICONO;
+      return '<button type="button" data-producto="' + p.id + '"' + (bloqueado ? ' disabled' : '') +
+        ' class="relative flex flex-col rounded-xl border p-3 text-left transition ' +
+        (cant ? 'border-blue-500 ring-2 ring-blue-100' : 'border-gray-200 hover:border-gray-300 hover:shadow-sm') +
+        (bloqueado ? ' cursor-not-allowed opacity-50' : '') + '">' +
+        (cant ? '<span class="absolute right-2 top-2 rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">' + cant + '</span>' : '') +
+        '<span class="flex h-24 items-center justify-center overflow-hidden rounded-lg bg-gray-50">' + imagen + '</span>' +
+        '<span class="mt-2 line-clamp-2 text-sm font-semibold text-gray-900">' + esc(p.nombre) + '</span>' +
+        '<span class="text-xs text-gray-500">' + esc(p.marca || '') + '</span>' +
+        '<span class="mt-1 text-sm font-semibold text-gray-900">' + soles(p.precio) + '</span>' +
+        (regla ? '<span class="mt-1 w-fit rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">' + regla + '</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+  window.__iconoProducto = ICONO;
+
+  $('catalogo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-producto]');
+    if (!b || b.disabled) return;
+    const id = Number(b.dataset.producto);
+    estado.carrito.set(id, (estado.carrito.get(id) || 0) + 1);
+    cambio();
+  });
+  $('buscar-producto').addEventListener('input', dibujarCatalogo);
+
+  // ------------------------------------------------------------------ Cliente
+  function dibujarListaClientes() {
+    const q = $('buscar-cliente').value.trim().toLowerCase();
+    const lista = D.clientes.filter((c) => !q || c.nombre.toLowerCase().includes(q) || c.documento.includes(q)).slice(0, 8);
+    const ul = $('lista-clientes');
+    ul.innerHTML = lista.length ? lista.map((c) =>
+      '<li><button type="button" role="option" data-cliente="' + c.id + '" class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-gray-100">' +
+      '<span>' + esc(c.nombre) + (c.enMora ? ' <span class="text-xs text-red-600">● atrasado</span>' : '') + '</span>' +
+      '<span class="text-xs text-gray-500">' + esc(c.documento || '') + '</span></button></li>').join('')
+      : '<li class="px-3 py-2 text-sm text-gray-500">' + (D.clientes.length ? 'Ningún cliente coincide.' : 'Aún no tienes clientes activos.') + '</li>';
+    ul.classList.remove('hidden');
+    $('buscar-cliente').setAttribute('aria-expanded', 'true');
+  }
+  function cerrarLista() { $('lista-clientes').classList.add('hidden'); $('buscar-cliente').setAttribute('aria-expanded', 'false'); }
+
+  function elegirCliente(id) {
+    estado.cliente = D.clientes.find((c) => c.id === Number(id)) || null;
+    cerrarLista();
+    $('buscar-cliente').value = '';
+    cambio();
+  }
+
+  $('buscar-cliente').addEventListener('focus', dibujarListaClientes);
+  $('buscar-cliente').addEventListener('input', dibujarListaClientes);
+  $('buscar-cliente').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); const b = $('lista-clientes').querySelector('[data-cliente]'); if (b) elegirCliente(b.dataset.cliente); }
+    if (e.key === 'Escape') cerrarLista();
+  });
+  $('lista-clientes').addEventListener('mousedown', (e) => {
+    const b = e.target.closest('[data-cliente]');
+    if (b) { e.preventDefault(); elegirCliente(b.dataset.cliente); }
+  });
+  $('buscar-cliente').addEventListener('blur', () => setTimeout(cerrarLista, 150));
+  $('cambiar-cliente').addEventListener('click', () => { estado.cliente = null; cambio(); $('buscar-cliente').focus(); });
+
+  function dibujarCliente() {
+    const c = estado.cliente;
+    $('cliente-buscador').classList.toggle('hidden', !!c);
+    $('cliente-elegido').classList.toggle('hidden', !c);
+    if (!c) return;
+    $('cliente-iniciales').textContent = c.iniciales;
+    $('cliente-nombre').textContent = c.nombre;
+    $('cliente-documento').textContent = c.documento ? 'Documento ' + c.documento : 'Sin documento';
+    $('cliente-condiciones').innerHTML = ['Disponible ' + soles(c.disponible), 'Máx. ' + c.maxCuotas + ' cuota' + (c.maxCuotas === 1 ? '' : 's'),
+      'Corte día ' + c.diaCorte, 'Pago día ' + c.diaPago, c.tasa]
+      .map((t) => '<span class="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-gray-600">' + esc(t) + '</span>').join('');
+    const aviso = $('cliente-aviso');
+    aviso.classList.toggle('hidden', !c.enMora);
+    aviso.textContent = c.enMora ? (c.diasAtraso ? 'Tiene un pago atrasado de ' + c.diasAtraso + ' día' + (c.diasAtraso === 1 ? '' : 's') + '.' : 'Tiene interés por mora pendiente.') : '';
+  }
+
+  // ------------------------------------------------------------------ Ticket
+  function total() {
+    let t = 0;
+    estado.carrito.forEach((cant, id) => { t += cant * productoPorId.get(id).precio; });
+    return Math.round(t * 100) / 100;
+  }
+
+  function dibujarLineas() {
+    const filas = [];
+    estado.carrito.forEach((cant, id) => {
+      const p = productoPorId.get(id);
+      filas.push('<div class="flex items-center gap-2 text-sm">' +
+        '<span class="min-w-0 flex-1 truncate text-gray-800">' + esc(p.nombre) + '</span>' +
+        '<button type="button" data-menos="' + id + '" aria-label="Quitar uno" class="h-7 w-7 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50">−</button>' +
+        '<span class="w-6 text-center font-semibold">' + cant + '</span>' +
+        '<button type="button" data-mas="' + id + '" aria-label="Agregar uno" class="h-7 w-7 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50">+</button>' +
+        '<span class="w-24 text-right text-gray-900">' + soles(cant * p.precio) + '</span>' +
+        '<button type="button" data-quitar="' + id + '" aria-label="Quitar producto" class="text-gray-400 hover:text-red-600">✕</button></div>');
+    });
+    $('lineas').innerHTML = filas.join('');
+    $('lineas-vacio').classList.toggle('hidden', filas.length > 0);
+    $('total').textContent = soles(total());
+  }
+  $('lineas').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const id = Number(b.dataset.menos || b.dataset.mas || b.dataset.quitar);
+    const actual = estado.carrito.get(id) || 0;
+    if (b.dataset.mas) estado.carrito.set(id, Math.min(999, actual + 1));
+    if (b.dataset.menos) { if (actual > 1) estado.carrito.set(id, actual - 1); else estado.carrito.delete(id); }
+    if (b.dataset.quitar) estado.carrito.delete(id);
+    cambio();
+  });
+
+  // ------------------------------------------------------------------ Modalidad
+  function reglasModalidad() {
+    let permiteFin = true, permiteCuotas = true;
+    estado.carrito.forEach((_, id) => {
+      const p = productoPorId.get(id);
+      if (p.tipoCredito === 'FIN_MES') permiteCuotas = false;
+      if (p.tipoCredito === 'CUOTAS') permiteFin = false;
+    });
+    const max = estado.cliente ? estado.cliente.maxCuotas : 12;
+    if (max < 2) permiteCuotas = false;
+    return { permiteFin, permiteCuotas, max };
+  }
+
+  function normalizarCuotas() {
+    const r = reglasModalidad();
+    const valido = (n) => (n === 1 ? r.permiteFin : r.permiteCuotas && n >= 2 && n <= r.max);
+    if (!valido(estado.cuotas)) estado.cuotas = r.permiteFin ? 1 : (r.permiteCuotas ? Math.min(3, r.max) : 0);
+    return r;
+  }
+
+  function dibujarModalidad() {
+    const r = normalizarCuotas();
+    const opciones = [1, 3, 6, 12];
+    $('chips-cuotas').innerHTML = opciones.map((n) => {
+      const habilitado = n === 1 ? r.permiteFin : r.permiteCuotas && n <= r.max;
+      const activo = estado.cuotas === n;
+      return '<button type="button" role="radio" aria-checked="' + activo + '" data-cuotas="' + n + '"' + (habilitado ? '' : ' disabled') +
+        ' class="rounded-full border px-4 py-1.5 text-sm ' + (activo ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50') +
+        ' disabled:cursor-not-allowed disabled:opacity-40">' + (n === 1 ? 'Fin de mes' : n + ' cuotas') + '</button>';
+    }).join('');
+    $('cuotas-libres').classList.toggle('hidden', !r.permiteCuotas);
+    $('cuotas-valor').textContent = estado.cuotas >= 2 ? estado.cuotas : '—';
+    $('cuotas-rango').textContent = 'de 2 a ' + r.max;
+    $('cuotas-menos').disabled = estado.cuotas <= 2;
+    $('cuotas-mas').disabled = estado.cuotas >= r.max;
+    const nota = $('modalidad-nota');
+    let texto = '';
+    if (!r.permiteFin && !r.permiteCuotas) texto = 'Los productos del ticket tienen reglas de pago distintas: véndelos por separado.';
+    else if (!r.permiteCuotas && estado.carrito.size) texto = 'Hay un producto que solo se vende con pago a fin de mes.';
+    else if (!r.permiteFin) texto = 'Hay un producto que solo se vende en cuotas.';
+    nota.textContent = texto;
+    nota.classList.toggle('hidden', !texto);
+  }
+  $('chips-cuotas').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cuotas]');
+    if (b && !b.disabled) { estado.cuotas = Number(b.dataset.cuotas); cambio(); }
+  });
+  $('cuotas-menos').addEventListener('click', () => { if (estado.cuotas > 2) { estado.cuotas -= 1; cambio(); } });
+  $('cuotas-mas').addEventListener('click', () => {
+    const r = reglasModalidad();
+    estado.cuotas = estado.cuotas < 2 ? 2 : Math.min(r.max, estado.cuotas + 1);
+    cambio();
+  });
+
+  // ------------------------------------------------------------------ Resultado
+  function pintar(tono, titulo, monto, detalle) {
+    const t = { neutro: ['bg-gray-50', 'text-gray-600', 'text-gray-900'], ok: ['bg-emerald-50', 'text-emerald-700', 'text-emerald-800'],
+                error: ['bg-red-50', 'text-red-700', 'text-red-800'] }[tono];
+    $('resultado').className = 'rounded-lg px-4 py-3 ' + t[0];
+    $('res-titulo').className = 'text-sm ' + t[1];
+    $('res-monto').className = 'text-2xl font-bold ' + t[2];
+    $('res-detalle').className = 'text-xs ' + t[1];
+    $('res-titulo').textContent = titulo; $('res-monto').textContent = monto; $('res-detalle').textContent = detalle;
+  }
+
+  function dibujarCredito() {
+    const c = estado.cliente, q = estado.cotizacion;
+    $('credito').classList.toggle('hidden', !c);
+    if (!c) return;
+    const usado = Math.max(c.limite - c.disponible, 0);
+    const venta = q && q.ok ? q.total : 0;
+    $('credito-usado').style.width = (c.limite ? usado / c.limite * 100 : 0).toFixed(1) + '%';
+    $('credito-venta').style.width = (c.limite ? venta / c.limite * 100 : 0).toFixed(1) + '%';
+    $('credito-texto').textContent = venta ? 'Crédito disponible tras la venta: ' + soles(c.disponible - venta) + ' de ' + soles(c.limite)
+                                           : 'Crédito disponible: ' + soles(c.disponible) + ' de ' + soles(c.limite);
+  }
+
+  function actualizarBoton() {
+    const listo = estado.cotizacion && estado.cotizacion.ok && !estado.cargando && !estado.enviando;
+    $('registrar').disabled = !listo;
+    $('registrar').textContent = estado.enviando ? 'Registrando…' : 'Registrar venta';
+  }
+
+  let temporizador = null, pedido = 0;
+  function cotizar() {
+    clearTimeout(temporizador);
+    pedido += 1;              // invalida cualquier cálculo anterior que siga en camino
+    estado.cargando = false;
+    estado.cotizacion = null;
+    $('ver-cronograma').classList.add('hidden'); $('cronograma').classList.add('hidden');
+    if (!estado.cliente) { pintar('neutro', 'Elige un cliente para continuar.', '', ''); actualizarBoton(); dibujarCredito(); return; }
+    if (!estado.carrito.size) { pintar('neutro', 'Agrega productos al ticket.', '', ''); actualizarBoton(); dibujarCredito(); return; }
+    if (!estado.cuotas) { pintar('error', 'No hay una modalidad de pago válida.', '', ''); actualizarBoton(); dibujarCredito(); return; }
+    estado.cargando = true; actualizarBoton();
+    pintar('neutro', 'Calculando…', '', '');
+    temporizador = setTimeout(async () => {
+      const numero = ++pedido;
+      try {
+        const resp = await fetch(URL_COTIZAR, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(cuerpo()) });
+        const r = await resp.json();
+        if (numero !== pedido) return;
+        estado.cotizacion = r;
+        if (!r.ok) { pintar('error', 'No se puede registrar así', '', r.mensaje); }
+        else if (r.tipoPago === 'FIN_MES') {
+          pintar('ok', 'Un solo pago de', soles(r.pagos[0].cuota), 'El ' + r.primerPago + ' · interés ' + soles(r.interesTotal) + ' · corte el ' + r.fechaCorte);
+        } else {
+          let det = 'Desde el ' + r.primerPago + ' · interés total ' + soles(r.interesTotal) + ' · total ' + soles(r.totalAPagar);
+          if (r.diasGracia > 0) det += ' · incluye ' + r.diasGracia + ' día' + (r.diasGracia === 1 ? '' : 's') + ' de gracia';
+          pintar('ok', r.cuotas + ' cuotas de', soles(r.pagos[0].cuota), det);
+          $('cronograma-filas').innerHTML = r.pagos.map((p) => '<tr><td class="py-1">' + p.numero + '</td><td class="py-1">' + esc(p.fecha) +
+            '</td><td class="py-1 text-right">' + p.interes.toFixed(2) + '</td><td class="py-1 text-right">' + p.amortizacion.toFixed(2) +
+            '</td><td class="py-1 text-right font-semibold">' + p.cuota.toFixed(2) + '</td></tr>').join('');
+          $('ver-cronograma').classList.remove('hidden');
+        }
+      } catch (e) {
+        if (numero === pedido) { estado.cotizacion = null; pintar('error', 'No se pudo calcular', '', 'Revisa tu conexión e inténtalo de nuevo.'); }
+      } finally {
+        if (numero === pedido) { estado.cargando = false; actualizarBoton(); dibujarCredito(); }
+      }
+    }, 300);
+  }
+
+  $('ver-cronograma').addEventListener('click', () => {
+    const t = $('cronograma'); t.classList.toggle('hidden');
+    $('ver-cronograma').textContent = t.classList.contains('hidden') ? 'Ver cronograma' : 'Ocultar cronograma';
+  });
+
+  function cuerpo() {
+    return { cliente: estado.cliente.id, cuotas: estado.cuotas,
+             items: Array.from(estado.carrito, ([id, cantidad]) => ({ id, cantidad })) };
+  }
+
+  $('registrar').addEventListener('click', async () => {
+    if ($('registrar').disabled) return;
+    estado.enviando = true; actualizarBoton();
+    try {
+      const resp = await fetch(URL_CONFIRMAR, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(cuerpo()) });
+      const r = await resp.json();
+      if (!r.ok) { pintar('error', 'No se registró la venta', '', r.mensaje); estado.cotizacion = null; }
+      else {
+        $('ticket').classList.add('hidden');
+        $('exito').classList.remove('hidden');
+        $('exito-texto').textContent = r.mensaje;
+        $('exito-estado').href = URL_ESTADO.replace(/0\/$/, r.clienteId + '/');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } catch (e) {
+      pintar('error', 'No se registró la venta', '', 'Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      estado.enviando = false; actualizarBoton();
+    }
+  });
+
+  // ------------------------------------------------------------------ Ciclo
+  function cambio() {
+    dibujarCatalogo(); dibujarCliente(); dibujarLineas(); dibujarModalidad(); cotizar();
+  }
+
+  if (D.clienteInicial) {
+    const inicial = D.clientes.find((c) => String(c.id) === String(D.clienteInicial));
+    if (inicial) estado.cliente = inicial;
+  }
+  cambio();
+})();
+</script>
+{% endif %}
+{% endblock %}

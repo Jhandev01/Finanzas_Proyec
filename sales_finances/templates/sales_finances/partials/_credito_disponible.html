@@ -1,0 +1,21 @@
+{# Parcial renderizado por sales_finances.views.consultar_credito_disponible #}
+{% if cliente %}
+  <div class="d-flex justify-content-between small">
+    <span class="text-muted">Límite:</span>
+    <span>S/ {{ cliente.limite_credito|floatformat:2 }}</span>
+  </div>
+  <div class="d-flex justify-content-between small">
+    <span class="text-muted">Usado:</span>
+    <span>S/ {{ cliente.saldo_utilizado|floatformat:2 }}</span>
+  </div>
+  <div class="progress mt-1" style="height:6px;">
+    <div class="progress-bar {% if porcentaje_usado >= 90 %}bg-danger{% elif porcentaje_usado >= 70 %}bg-warning{% else %}bg-success{% endif %}"
+         style="width: {{ porcentaje_usado }}%"></div>
+  </div>
+  <div class="d-flex justify-content-between fw-semibold small mt-1">
+    <span>Disponible:</span>
+    <span>S/ {{ cliente.credito_disponible|floatformat:2 }}</span>
+  </div>
+{% else %}
+  <p class="text-muted small mb-0">Cliente no encontrado.</p>
+{% endif %}

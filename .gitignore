@@ -1,0 +1,29 @@
+# Entorno virtual (cada persona crea el suyo)
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Base de datos local: cada persona crea la suya con "migrate"
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+db.bak
+
+# Secretos y configuración local
+.env
+*.env
+
+# Respaldos y archivos temporales
+*.bak
+*.backup
+*.log
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

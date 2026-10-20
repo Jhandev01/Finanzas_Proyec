@@ -1,0 +1,188 @@
+{% extends "sales_finances/base.html" %}
+{% load static %}
+{% block title %}Registrar venta{% endblock %}
+
+{% block content %}
+<div x-data="ventaForm()" x-init="init()">
+  <h1 class="h3 mb-4"><i class="bi bi-cart-plus text-primary"></i> Registrar venta a crédito</h1>
+
+  <form id="form-venta"
+        hx-post="{% url 'sales_finances:registrar_venta' %}"
+        hx-target="#resultado-venta"
+        hx-swap="innerHTML"
+        x-on:htmx:after-request="if ($event.detail.successful && $event.target.id === 'form-venta') resetCarrito()">
+    {% csrf_token %}
+
+    <div class="flex flex-wrap -mx-4">
+      <!-- ============ COLUMNA IZQUIERDA: cliente + productos ============ -->
+      <div class="w-full px-4 lg:w-7/12">
+
+        <div class="bg-white rounded-lg shadow-md p-6 mb-4">
+          <div class="flex items-center justify-between pb-2 mb-4 border-b border-gray-200"><i class="bi bi-person"></i> Cliente</div>
+          
+            <select name="cliente_id" id="id_cliente_id" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    x-model="clienteId"
+                    hx-get="{% url 'sales_finances:consultar_credito_disponible' %}"
+                    hx-trigger="change"
+                    hx-target="#credito-disponible"
+                    hx-include="this"
+                    required>
+              <option value="">-- Selecciona un cliente --</option>
+              {% for cliente in clientes %}
+                <option value="{{ cliente.id }}">{{ cliente.nombres }} {{ cliente.apellidos }} — {{ cliente.documento }}</option>
+              {% endfor %}
+            </select>
+
+            <!-- Este panel lo llena htmx con el limite/disponible del cliente elegido -->
+            <div id="credito-disponible" class="mt-2">
+              <p class="text-gray-500 text-sm mb-0">Selecciona un cliente para ver su línea de crédito.</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md p-6 mb-4">
+          <div class="card-header bg-white font-medium d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-box-seam"></i> Productos</span>
+            <button type="button" class="px-3 py-1.5 text-sm font-medium text-indigo-600 border border-indigo-600 rounded-md hover:bg-indigo-50 hover:text-indigo-800" x-on:click="agregarLinea()">
+              <i class="bi bi-plus-lg"></i> Agregar producto
+            </button>
+          </div>
+          
+            <div class="overflow-x-auto"><table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr><th>Producto</th><th style="width:90px">Cant.</th><th style="width:120px">Precio</th><th style="width:120px">Subtotal</th><th></th></tr>
+              </thead>
+              <tbody>
+                <template x-for="(linea, idx) in carrito" :key="linea.uid">
+                  <tr>
+                    <td>
+                      <select class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" x-model.number="linea.productoId" x-on:change="actualizarPrecio(linea)">
+                        <option value="">-- producto --</option>
+                        <template x-for="p in catalogo" :key="p.id">
+                          <option :value="p.id" x-text="p.nombre"></option>
+                        </template>
+                      </select>
+                    </td>
+                    <td><input type="number" min="1" step="1" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" x-model.number="linea.cantidad"></td>
+                    <td class="text-right" x-text="formatoMoneda(linea.precio)"></td>
+                    <td class="text-right font-medium" x-text="formatoMoneda(linea.cantidad * linea.precio)"></td>
+                    <td class="text-right">
+                      <button type="button" class="px-3 py-1.5 text-sm font-medium text-red-600 border border-red-600 rounded-md hover:bg-red-50 hover:text-red-800" x-on:click="quitarLinea(idx)">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </td>
+                  </tr>
+                </template>
+                <tr x-show="carrito.length === 0">
+                  <td colspan="5" class="text-center text-gray-500 py-3">Aún no agregas productos</td>
+                </tr>
+              </tbody>
+              <tfoot class="bg-white">
+                <tr class="table-light">
+                  <td colspan="3" class="text-right font-medium">Monto total</td>
+                  <td class="text-right fw-bold fs-5" x-text="formatoMoneda(montoTotal)"></td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table></div>
+
+            <!-- items serializados para el POST; los productos se generan en JS con Alpine -->
+            <input type="hidden" name="items_json" x-bind:value="JSON.stringify(carrito)">
+            <!-- monto_total tambien viaja oculto; el campo visible es solo lectura -->
+            <input type="hidden" name="monto_total" id="id_monto_total" x-bind:value="montoTotal">
+          </div>
+      </div>
+
+      <!-- ============ COLUMNA DERECHA: modalidad de pago + preview de cuota ============ -->
+      <div class="w-full px-4 lg:w-5/12">
+        <div class="bg-white rounded-lg shadow-md p-6 mb-4">
+          <div class="flex items-center justify-between pb-2 mb-4 border-b border-gray-200"><i class="bi bi-calendar-check"></i> Modalidad de pago</div>
+          
+
+            <div class="flex w-full mb-4">
+              <input type="radio" class="hidden" name="tipo_pago" id="tp_fin_mes" value="FIN_MES"
+                     x-model="tipoPago" checked>
+              <label for="tp_fin_mes" class="flex-1 px-3 py-2 text-center text-sm font-medium text-indigo-600 border border-indigo-600 rounded-md hover:bg-indigo-50 hover:text-indigo-800">Fin de mes</label>
+
+              <input type="radio" class="hidden" name="tipo_pago" id="tp_cuotas" value="CUOTAS"
+                     x-model="tipoPago">
+              <label for="tp_cuotas" class="flex-1 px-3 py-2 text-center text-sm font-medium text-indigo-600 border border-indigo-600 rounded-md hover:bg-indigo-50 hover:text-indigo-800">Cuotas</label>
+            </div>
+
+            <div x-show="tipoPago === 'CUOTAS'" x-transition>
+              <label class="form-label">Número de cuotas</label>
+              <select name="num_cuotas" id="id_num_cuotas" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" x-model.number="numCuotas">
+                <option value="2">2 cuotas</option>
+                <option value="3">3 cuotas</option>
+                <option value="6">6 cuotas</option>
+                <option value="12">12 cuotas</option>
+              </select>
+            </div>
+
+            <!-- Contenedor que dispara htmx cuando cambian los campos relevantes -->
+            <div id="cuota-trigger" class="mt-4"
+                 hx-get="{% url 'sales_finances:previsualizar_cuota' %}"
+                 hx-trigger="calcular-cuota from:body"
+                 hx-include="#id_cliente_id, #id_monto_total, [name=tipo_pago], #id_num_cuotas"
+                 hx-target="#cuota-preview"
+                 hx-indicator="#cuota-spinner">
+              <button type="button" class="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+                      x-on:click="$dispatch('calcular-cuota')">
+                <i class="bi bi-calculator"></i> Calcular cuota
+                <span id="cuota-spinner" class="htmx-indicator ml-2 h-4 w-4 animate-spin border-2 border-gray-300 border-t-transparent rounded-full"></span>
+              </button>
+            </div>
+        </div>
+
+        <!-- Panel que htmx reemplaza con el detalle del cronograma / alertas de limite -->
+        <div id="cuota-preview">
+          <div class="alert alert-secondary text-sm mb-0">
+            <i class="bi bi-info-circle"></i> Completa cliente, productos y modalidad, luego pulsa "Calcular cuota".
+          </div>
+        </div>
+
+        <button type="submit" class="w-full px-4 py-2 mt-4 bg-indigo-600 text-white rounded-md hover:bg-indigo-700" x-bind:disabled="carrito.length === 0 || !clienteId">
+          <i class="bi bi-save"></i> Registrar venta
+        </button>
+
+        <div id="resultado-venta" class="mt-3"></div>
+  </form>
+</div>
+
+{{ productos_data|json_script:"productos-data" }}
+
+<script>
+function ventaForm() {
+  return {
+    clienteId: '',
+    tipoPago: 'FIN_MES',
+    numCuotas: 2,
+    catalogo: [],
+    carrito: [],
+    init() {
+      this.catalogo = JSON.parse(document.getElementById('productos-data').textContent);
+    },
+    agregarLinea() {
+      this.carrito.push({ uid: crypto.randomUUID(), productoId: '', cantidad: 1, precio: 0 });
+    },
+    quitarLinea(idx) {
+      this.carrito.splice(idx, 1);
+    },
+    actualizarPrecio(linea) {
+      const producto = this.catalogo.find(p => p.id === linea.productoId);
+      linea.precio = producto ? producto.precio_credito : 0;
+    },
+    resetCarrito() {
+      this.carrito = [];
+      document.getElementById('cuota-preview').innerHTML =
+        '<div class="alert alert-secondary text-sm mb-0"><i class="bi bi-info-circle"></i> Completa cliente, productos y modalidad, luego pulsa "Calcular cuota".</div>';
+    },
+    get montoTotal() {
+      return this.carrito.reduce((acc, l) => acc + (l.cantidad * l.precio), 0);
+    },
+    formatoMoneda(v) {
+      return 'S/ ' + Number(v || 0).toFixed(2);
+    }
+  }
+}
+</script>
+{% endblock %}

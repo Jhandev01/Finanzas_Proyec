@@ -1,0 +1,129 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Nuevo Producto{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="max-w-xl mx-auto">
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Nuevo Producto</h2>
+                <a href="{% url 'catalog:producto_list' %}"
+                   class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700">
+                    Ver Productos
+                </a>
+            </div>
+
+            <!-- Messages -->
+            {% if messages %}
+                <div class="mb-4">
+                    {% for message in messages %}
+                        <div class="px-4 py-2 rounded {% if message.tags == 'success' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" class="space-y-6">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+
+                <!-- Nombre: full width -->
+                <div>
+                    {{ form.nombre.label_tag }}
+                    {{ form.nombre }}
+                    {{ form.nombre.errors }}
+                </div>
+
+                <!-- Marca and Unidad de Medida -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        {{ form.marca.label_tag }}
+                        {{ form.marca }}
+                        {{ form.marca.errors }}
+                    </div>
+                    <div>
+                        {{ form.unidad_medida.label_tag }}
+                        {{ form.unidad_medida }}
+                        {{ form.unidad_medida.errors }}
+                    </div>
+                </div>
+
+                <!-- Descripción: full width -->
+                <div>
+                    {{ form.descripcion.label_tag }}
+                    {{ form.descripcion }}
+                    {{ form.descripcion.errors }}
+                </div>
+
+                <!-- Proveedor and URL Imagen -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        {{ form.proveedor.label_tag }}
+                        {{ form.proveedor }}
+                        {{ form.proveedor.errors }}
+                    </div>
+                    <div>
+                        <!-- URL Imagen with conditional class for errors -->
+                        <label for="{{ form.url_imagen.id_for_label }}" class="block text-sm font-medium text-gray-700">URL Imagen</label>
+                        <input type="url" name="url_imagen" id="{{ form.url_imagen.id_for_label }}"
+                               class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 {% if form.url_imagen.errors %}border-red-500{% endif %}"
+                               value="{{ form.url_imagen.value|default_if_none:'' }}">
+                        {% if form.url_imagen.errors %}
+                            <p class="mt-1 text-sm text-red-600">{{ form.url_imagen.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Precio Contado and Precio Crédito -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        {{ form.precio_contado.label_tag }}
+                        {{ form.precio_contado }}
+                        {{ form.precio_contado.errors }}
+                    </div>
+                    <div>
+                        {{ form.precio_credito.label_tag }}
+                        {{ form.precio_credito }}
+                        {{ form.precio_credito.errors }}
+                    </div>
+                </div>
+
+                <!-- Tipo Venta Permitida and Tipo Crédito Permitido -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        {{ form.tipo_venta_permitida.label_tag }}
+                        {{ form.tipo_venta_permitida }}
+                        {{ form.tipo_venta_permitida.errors }}
+                    </div>
+                    <div>
+                        {{ form.tipo_credito_permitido.label_tag }}
+                        {{ form.tipo_credito_permitido }}
+                        {{ form.tipo_credito_permitido.errors }}
+                    </div>
+                </div>
+
+                <!-- Activo: full width -->
+                <div>
+                    {{ form.activo.label_tag }}
+                    {{ form.activo }}
+                    {{ form.activo.errors }}
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <button type="submit"
+                            class="bg-green-600 text-white px-6 py-3 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                        Guardar Producto
+                    </button>
+
+                    <a href="{% url 'catalog:producto_list' %}"
+                       class="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600">
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,186 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Productos{% endblock %}
+
+{% block extra_css %}
+<style>
+  [x-cloak] { display: none !important; }
+  .campo-error input,
+  .campo-error select,
+  .campo-error textarea { border-color: #ef4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 lg:grid-cols-5">
+
+  {# ===================== COLUMNA IZQUIERDA: LISTA ===================== #}
+  <section class="lg:col-span-3">
+    <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+
+      <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900">Productos de la Tienda</h2>
+          <p class="mt-1 text-sm text-gray-500">{{ productos|length }} producto{{ productos|length|pluralize }} registrado{{ productos|length|pluralize }}</p>
+        </div>
+      </div>
+
+      {% if messages %}
+        <div class="mb-4 space-y-2">
+          {% for message in messages %}
+            <div class="rounded-lg px-4 py-3 text-sm {% if message.tags == 'success' %}bg-green-50 text-green-800 border border-green-200{% else %}bg-red-50 text-red-800 border border-red-200{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="space-y-4">
+        {% for p in productos %}
+          <article class="flex gap-5 rounded-xl border bg-white p-4 transition hover:shadow-md
+                          {% if editando and object.pk == p.pk %}border-blue-500 ring-2 ring-blue-100{% else %}border-gray-200{% endif %}
+                          {% if not p.activo %}opacity-60{% endif %}">
+
+            {# Imagen: se usa la URL registrada; si falla o no hay, se muestra un marcador #}
+            <div class="h-24 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 sm:h-32 sm:w-32">
+              {% if p.url_imagen %}
+                <img src="{{ p.url_imagen }}" alt="{{ p.nombre }}" loading="lazy"
+                     class="h-full w-full object-contain p-2"
+                     onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');">
+                <div class="hidden h-full w-full items-center justify-center text-gray-300">
+                  <svg class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.91 2.91M3.75 21h16.5a1.5 1.5 0 001.5-1.5V4.5a1.5 1.5 0 00-1.5-1.5H3.75a1.5 1.5 0 00-1.5 1.5v15a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V9.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+                  </svg>
+                </div>
+              {% else %}
+                <div class="flex h-full w-full items-center justify-center text-gray-300">
+                  <svg class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.16-5.16a2.25 2.25 0 013.18 0l5.16 5.16m-1.5-1.5l1.41-1.41a2.25 2.25 0 013.18 0l2.91 2.91M3.75 21h16.5a1.5 1.5 0 001.5-1.5V4.5a1.5 1.5 0 00-1.5-1.5H3.75a1.5 1.5 0 00-1.5 1.5v15a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V9.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+                  </svg>
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <h3 class="text-lg font-semibold text-gray-900">{{ p.nombre }}</h3>
+              {% if p.descripcion %}
+                <p class="mt-0.5 line-clamp-2 text-sm text-gray-500">{{ p.descripcion }}</p>
+              {% endif %}
+
+              <div class="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-[1fr_auto]">
+                <dl class="grid grid-cols-[7.5rem_1fr] gap-y-1.5 text-sm">
+                  <dt class="text-gray-500">Marca:</dt>
+                  <dd class="text-gray-900">{{ p.marca|default:"—" }}</dd>
+                  <dt class="text-gray-500">Precio contado:</dt>
+                  <dd class="text-gray-900">S/ {{ p.precio_contado|floatformat:2 }}</dd>
+                  <dt class="text-gray-500">Precio crédito:</dt>
+                  <dd class="font-semibold text-gray-900">S/ {{ p.precio_credito|floatformat:2 }}</dd>
+                  <dt class="text-gray-500">Tipo de venta:</dt>
+                  <dd class="text-gray-900">{{ p.get_tipo_venta_permitida_display }}</dd>
+                  <dt class="text-gray-500">Tipo de crédito:</dt>
+                  <dd class="text-gray-900">{{ p.get_tipo_credito_permitido_display }}</dd>
+                  <dt class="text-gray-500">Unidad:</dt>
+                  <dd class="text-gray-900">{{ p.unidad_medida }}</dd>
+                </dl>
+
+                <dl class="grid grid-cols-[5.5rem_1fr] content-start gap-y-2 text-sm">
+                  <dt class="text-gray-500">Activo:</dt>
+                  <dd>
+                    {% if p.activo %}
+                      <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">Sí</span>
+                    {% else %}
+                      <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">No</span>
+                    {% endif %}
+                  </dd>
+                  <dt class="text-gray-500">Acciones:</dt>
+                  <dd class="flex gap-4">
+                    <a href="{% url 'catalog:producto_update' p.id %}#form-producto" class="font-medium text-blue-600 hover:text-blue-800">Editar</a>
+                    {% if p.activo %}
+                      <a href="{% url 'catalog:producto_delete' p.id %}" class="font-medium text-red-600 hover:text-red-800">Eliminar</a>
+                    {% endif %}
+                  </dd>
+                </dl>
+              </div>
+            </div>
+          </article>
+        {% empty %}
+          <div class="rounded-xl border-2 border-dashed border-gray-200 px-6 py-14 text-center">
+            <svg class="mx-auto h-12 w-12 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.63a2.25 2.25 0 01-2.247 2.12H6.622a2.25 2.25 0 01-2.247-2.12L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
+            </svg>
+            <p class="mt-3 font-medium text-gray-700">Aún no tienes productos</p>
+            <p class="mt-1 text-sm text-gray-500">Registra el primero con el formulario de la derecha.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  {# ===================== COLUMNA DERECHA: FORMULARIO ===================== #}
+  <section id="form-producto" class="lg:col-span-2">
+    <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm lg:sticky lg:top-6"
+         x-data="{ url: '{{ form.url_imagen.value|default_if_none:''|escapejs }}', error: false }"
+         x-init="if (location.hash === '#form-producto') $nextTick(() => document.getElementById('id_nombre')?.focus())">
+
+      <h2 class="mb-5 text-2xl font-bold text-gray-900">
+        {% if editando %}Editar producto{% else %}Agregar nuevo producto{% endif %}
+      </h2>
+
+      <form method="post" action="{{ form_action }}" class="space-y-4">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {{ form.non_field_errors.0 }}
+          </div>
+        {% endif %}
+
+        {% include "catalog/_campo_producto.html" with campo=form.nombre %}
+        {% include "catalog/_campo_producto.html" with campo=form.marca %}
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "catalog/_campo_producto.html" with campo=form.precio_contado %}
+          {% include "catalog/_campo_producto.html" with campo=form.precio_credito %}
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "catalog/_campo_producto.html" with campo=form.tipo_venta_permitida %}
+          {% include "catalog/_campo_producto.html" with campo=form.tipo_credito_permitido %}
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "catalog/_campo_producto.html" with campo=form.unidad_medida %}
+          {% include "catalog/_campo_producto.html" with campo=form.proveedor %}
+        </div>
+
+        {# URL de imagen + vista previa en vivo #}
+        <div>
+          {% include "catalog/_campo_producto.html" with campo=form.url_imagen %}
+          <div class="mt-3 flex h-40 items-center justify-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-50">
+            <img x-show="url && !error" x-cloak :src="url" alt="Vista previa"
+                 x-on:error="error = true" x-on:load="error = false"
+                 class="h-full w-full object-contain p-3">
+            <p x-show="!url" class="px-4 text-center text-sm text-gray-400">La vista previa aparece al pegar la URL de la imagen.</p>
+            <p x-show="url && error" x-cloak class="px-4 text-center text-sm text-red-600">No se pudo cargar la imagen. Usa un enlace directo que termine en .jpg, .png o .webp.</p>
+          </div>
+        </div>
+
+        {% include "catalog/_campo_producto.html" with campo=form.descripcion %}
+        {% include "catalog/_campo_producto.html" with campo=form.activo %}
+
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <button type="submit"
+                  class="rounded-lg bg-blue-600 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+            {% if editando %}Guardar cambios{% else %}Guardar producto{% endif %}
+          </button>
+          <a href="{% url 'catalog:producto_list' %}"
+             class="rounded-lg border border-gray-300 bg-white py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Cancelar
+          </a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{# 
+  Parcial renderizado por sales_finances.views.previsualizar_cuota
+  Contexto esperado:
+    - excede_limite (bool)
+    - excede_meses (bool)
+    - credito_disponible (Decimal)
+    - resultado (dict de utils_finance.calcular_cronograma_frances) o interes_compensatorio (dict)
+    - tipo_pago ('FIN_MES' | 'CUOTAS')
+#}
+
+{% if excede_limite %}
+  <div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    Esta venta <strong>excede la línea de crédito disponible</strong>
+    (disponible: S/ {{ credito_disponible|floatformat:2 }}).
+  </div>
+{% elif excede_meses %}
+  <div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    El cliente tiene un máximo de <strong>{{ max_meses_credito }} cuotas</strong> permitidas.
+  </div>
+{% else %}
+  <div class="alert alert-success">
+    <i class="bi bi-check-circle-fill"></i> Dentro de la línea de crédito disponible.
+  </div>
+
+  {% if tipo_pago == 'CUOTAS' %}
+    <div class="card">
+      <div class="card-body">
+        <p class="mb-1 small text-muted">Cuota fija (método francés vencido)</p>
+        <p class="fs-4 fw-bold text-primary mb-3">S/ {{ resultado.cuota_fija|floatformat:2 }}</p>
+
+        <table class="table table-sm">
+          <thead><tr><th>#</th><th>Interés</th><th>Capital</th><th>Cuota</th><th>Saldo</th></tr></thead>
+          <tbody>
+            {% for cuota in resultado.cuotas %}
+              <tr>
+                <td>{{ cuota.num_cuota }}</td>
+                <td>{{ cuota.cuota_interes|floatformat:2 }}</td>
+                <td>{{ cuota.cuota_capital|floatformat:2 }}</td>
+                <td>{{ cuota.cuota_total|floatformat:2 }}</td>
+                <td>{{ cuota.saldo_capital_final|floatformat:2 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="card-body">
+        <p class="mb-1 small text-muted">Interés compensatorio estimado a la fecha de corte</p>
+        <p class="fs-5 fw-bold mb-1">S/ {{ interes_compensatorio.interes_compensatorio|floatformat:2 }}</p>
+        <p class="mb-0 small text-muted">
+          Monto total estimado a pagar:
+          <strong>S/ {{ interes_compensatorio.monto_total|floatformat:2 }}</strong>
+        </p>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}

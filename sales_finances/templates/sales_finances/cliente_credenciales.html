@@ -1,0 +1,26 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Credenciales generadas{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto py-6">
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <h1 class="text-2xl font-bold text-gray-800 mb-4">
+            Cliente creado exitosamente
+        </h1>
+        <p class="text-gray-600 mb-6">
+            Comparte estas credenciales con el cliente (no se volverán a mostrar):
+        </p>
+        <div class="bg-gray-50 rounded-lg p-4 mb-6">
+            <p class="text-gray-800 mb-2"><strong>Correo electrónico:</strong> <span class="font-mono">{{ email }}</span></p>
+            <p class="text-gray-800 mb-2"><strong>Contraseña:</strong> <span class="font-mono text-red-600">{{ password }}</span></p>
+        </p>
+        <p class="text-gray-500 text-sm mb-4">
+            Guarde esta información de forma segura. El cliente deberá cambiar su contraseña en el primer inicio de sesión.
+        </p>
+        <a href="{% url 'sales_finances:cliente_list' %}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+            Volver a la lista de clientes
+        </a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{# Tema global de CrediLocal. Se incluye una sola vez desde base.html. #}
+{# Fondo azul oscuro, barra y pie oscuros; las tarjetas blancas quedan claras. #}
+<style>
+  body {
+    background:
+      radial-gradient(900px 500px at 85% 0%, rgba(37, 99, 235, .20), transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, rgba(29, 78, 216, .16), transparent 60%),
+      #050d1f !important;
+    background-attachment: fixed !important;
+  }
+
+/* Campos de formulario: texto siempre oscuro (Tailwind hace que hereden el color) */
+input, select, textarea { color: #111827; }
+input::placeholder, textarea::placeholder { color: #9ca3af; }
+
+  /* ---------- Barra superior ---------- */
+  body > nav {
+    background: rgba(5, 13, 31, .88) !important;
+    border-color: rgba(96, 165, 250, .15) !important;
+    backdrop-filter: blur(6px);
+    position: sticky; top: 0; z-index: 30;
+  }
+  body > nav a, body > nav span, body > nav button, body > nav .text-gray-700 { color: #cbd5e1 !important; }
+  body > nav .text-xl { color: #ffffff !important; }
+  body > nav a:hover { background: rgba(59, 130, 246, .15) !important; color: #ffffff !important; }
+  body > nav a.bg-blue-50 { background: #2563eb !important; color: #ffffff !important; }
+  body > nav a.bg-blue-600, body > nav a.bg-green-600 { color: #ffffff !important; }
+  #user-menu-button { background: transparent !important; }
+  #user-menu-button:hover { background: rgba(59, 130, 246, .15) !important; }
+  #user-menu a { color: #374151 !important; }
+  #user-menu a:hover { background: #f3f4f6 !important; color: #111827 !important; }
+  #mobile-menu { background: #050d1f; }
+  #mobile-menu a, #mobile-menu .text-gray-700 { color: #cbd5e1 !important; }
+  #mobile-menu .border-gray-200 { border-color: rgba(96, 165, 250, .15) !important; }
+
+  /* ---------- Pie de página ---------- */
+  body > footer { background: transparent !important; border-color: rgba(96, 165, 250, .15) !important; }
+  body > footer div { color: #64748b !important; }
+
+  /* ---------- Textos que van directamente sobre el fondo oscuro ----------
+     (títulos y subtítulos fuera de una tarjeta). Todo lo que está dentro de una
+     tarjeta o elemento con fondo propio (bg-...) conserva sus colores. */
+  main :is(h1, h2, h3, p, span, label, a, div).text-gray-900:not([class*="bg-"]):not(main [class*="bg-"] *),
+  main :is(h1, h2, h3, p, span, label, a, div).text-gray-800:not([class*="bg-"]):not(main [class*="bg-"] *) { color: #ffffff; }
+  main :is(h1, h2, h3, p, span, label, a, div).text-gray-700:not([class*="bg-"]):not(main [class*="bg-"] *),
+  main :is(h1, h2, h3, p, span, label, a, div).text-gray-600:not([class*="bg-"]):not(main [class*="bg-"] *) { color: #cbd5e1; }
+  main :is(h1, h2, h3, p, span, label, a, div).text-gray-500:not([class*="bg-"]):not(main [class*="bg-"] *),
+  main :is(h1, h2, h3, p, span, label, a, div).text-gray-400:not([class*="bg-"]):not(main [class*="bg-"] *) { color: #94a3b8; }
+  main a.text-blue-600:not([class*="bg-"]):not(main [class*="bg-"] *) { color: #60a5fa; }
+
+  /* Tarjetas: un borde sutil azul para que se integren con el fondo */
+  main .bg-white.rounded-2xl, main .bg-white.rounded-lg.shadow-md { border-color: rgba(96, 165, 250, .25) !important; }
+</style>
+
+{# Montos: al salir de un campo con data-dinero, se muestra con dos decimales (10 -> 10.00). #}
+<script>
+(function () {
+  function formatear(el) {
+    if (!el || !el.matches || !el.matches('input[data-dinero]')) return;
+    var v = String(el.value).replace(',', '.').trim();
+    if (v === '' || isNaN(Number(v))) return;
+    var f = Number(v).toFixed(2);
+    if (f !== el.value) {
+      el.value = f;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  document.addEventListener('focusout', function (e) { formatear(e.target); });
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('input[data-dinero]').forEach(formatear);
+  });
+})();
+</script>

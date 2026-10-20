@@ -1,0 +1,81 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Tiendas{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-8">
+
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-extrabold text-gray-900">Tiendas</h1>
+      <p class="mt-1 text-sm text-gray-600">{{ total }} tienda{{ total|pluralize }} · {{ activas }} activa{{ activas|pluralize }} · {{ inactivas }} inactiva{{ inactivas|pluralize }}</p>
+    </div>
+    <a href="{% url 'core:tienda_create' %}"
+       class="inline-block rounded-lg bg-green-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700">+ Nueva tienda</a>
+  </div>
+
+  {% if messages %}
+    <div class="mt-4 space-y-2">
+      {% for message in messages %}
+        <div class="rounded-lg px-4 py-3 text-sm {% if message.tags == 'success' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if tiendas %}
+  {# Línea de tiempo: cada mes tiene un título y debajo las tiendas que se registraron en él. #}
+  <div class="mt-8">
+    {% for grupo in grupos %}
+
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 20px;">
+        <div style="display: flex; flex-direction: column; align-items: center;">
+          <div style="width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: #475569;"></div>
+          <div style="flex-grow: 1; width: 2px; margin-top: 6px; background: #1e293b;"></div>
+        </div>
+        <div style="padding-bottom: 14px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8;">{{ grupo.etiqueta }}</div>
+      </div>
+
+      {% for tienda in grupo.tiendas %}
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 20px;">
+        <div style="display: flex; flex-direction: column; align-items: center;">
+          <div style="width: 14px; height: 14px; flex: none; margin-top: 24px; border-radius: 50%; background: {% if tienda.activo %}#34d399{% else %}#f87171{% endif %};"></div>
+          <div style="flex-grow: 1; width: 2px; margin-top: 6px; background: {% if forloop.last and forloop.parentloop.last %}transparent{% else %}#1e293b{% endif %};"></div>
+        </div>
+
+        <article class="bg-white rounded-2xl px-6 py-5" style="margin-bottom: 18px;">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 class="flex-grow text-lg font-extrabold text-gray-900">{{ tienda.nombre }}</h2>
+            {% if tienda.activo %}
+              <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-extrabold text-green-800">Activa</span>
+            {% else %}
+              <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-extrabold text-red-800">Inactiva</span>
+            {% endif %}
+          </div>
+          <p class="mt-1 text-sm text-gray-600">Registrada el {{ tienda.fecha_creacion|date:"d/m/Y" }} · RUC {{ tienda.ruc }}</p>
+
+          <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <span><span class="text-gray-500">Teléfono </span><strong class="text-gray-900">{{ tienda.telefono|default:"—" }}</strong></span>
+            <span><span class="text-gray-500">Correo </span><strong class="text-gray-900">{{ tienda.email|default:"—" }}</strong></span>
+            <span><span class="text-gray-500">Dirección </span><strong class="text-gray-900">{{ tienda.direccion|default:"—" }}</strong></span>
+          </div>
+
+          <div class="mt-4 flex gap-4 border-t border-gray-200 pt-3 text-sm font-bold">
+            <a href="{% url 'core:tienda_update' tienda.id %}" class="text-blue-600 hover:text-blue-800">Editar</a>
+            <a href="{% url 'core:tienda_delete' tienda.id %}" class="text-red-600 hover:text-red-800">Eliminar</a>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="mt-10 rounded-2xl bg-white py-14 text-center shadow-sm">
+    <p class="text-gray-500">No hay tiendas registradas.</p>
+    <a href="{% url 'core:tienda_create' %}"
+       class="mt-4 inline-block rounded-lg bg-green-600 px-5 py-3 text-sm font-bold text-white hover:bg-green-700">Registrar primera tienda</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

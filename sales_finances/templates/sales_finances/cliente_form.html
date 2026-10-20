@@ -1,0 +1,124 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}{% if object %}Editar cliente{% else %}Nuevo cliente{% endif %}{% endblock %}
+
+{% block extra_css %}
+<style>
+  [x-cloak] { display: none !important; }
+  .campo-error input, .campo-error select, .campo-error textarea { border-color: #ef4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-8"
+     x-data="{
+       tipoInteres: 'EFECTIVA', corte: '', hora: '', pago: '',
+       leer() {
+         const v = (n) => { const e = this.$root.querySelector('[name=' + n + ']'); return e ? e.value : ''; };
+         this.tipoInteres = v('tipo_tasa_interes') || 'EFECTIVA';
+         this.corte = v('dia_corte'); this.hora = v('hora_corte'); this.pago = v('dia_pago');
+       }
+     }" x-init="leer()" @input="leer()" @change="leer()">
+  <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900">{% if object %}Editar cliente{% else %}Nuevo cliente{% endif %}</h2>
+        <p class="mt-1 text-sm text-gray-500">Aquí se pacta su línea de crédito: límite, tasas y fechas. Cada campo explica qué escribir.</p>
+      </div>
+      <a href="{% url 'sales_finances:cliente_list' %}"
+         class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Ver clientes</a>
+    </div>
+
+    {% if messages %}
+      <div class="mb-4 space-y-2">
+        {% for message in messages %}
+          <div class="rounded-lg px-4 py-3 text-sm {% if message.tags == 'success' %}border border-green-200 bg-green-50 text-green-800{% else %}border border-red-200 bg-red-50 text-red-800{% endif %}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="space-y-8">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ form.non_field_errors.0 }}</div>
+      {% endif %}
+
+      {# ---------- 1. Datos del cliente ---------- #}
+      <fieldset class="space-y-4">
+        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">1. Datos del cliente</legend>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "sales_finances/_campo.html" with campo=form.nombres %}
+          {% include "sales_finances/_campo.html" with campo=form.apellidos %}
+          {% include "sales_finances/_campo.html" with campo=form.documento %}
+          {% include "sales_finances/_campo.html" with campo=form.telefono %}
+        </div>
+        {% if form.email %}
+          {% include "sales_finances/_campo.html" with campo=form.email %}
+        {% endif %}
+      </fieldset>
+
+      {# ---------- 2. Línea de crédito ---------- #}
+      <fieldset class="space-y-4">
+        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">2. Línea de crédito</legend>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {% include "sales_finances/_campo.html" with campo=form.moneda %}
+          {% include "sales_finances/_campo.html" with campo=form.limite_credito %}
+          {% include "sales_finances/_campo.html" with campo=form.max_meses_credito %}
+        </div>
+      </fieldset>
+
+      {# ---------- 3. Tasas ---------- #}
+      <fieldset class="space-y-4">
+        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">3. Tasas (todas son anuales)</legend>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "sales_finances/_campo.html" with campo=form.tasa_interes %}
+          {% include "sales_finances/_campo.html" with campo=form.tipo_tasa_interes %}
+        </div>
+
+        <div x-show="tipoInteres === 'NOMINAL'" x-cloak class="rounded-lg border border-blue-200 bg-blue-50 p-4">
+          {% include "sales_finances/_campo.html" with campo=form.capitalizacion %}
+          <p class="mt-2 text-xs text-blue-800">Ejemplo: 12 % nominal con capitalización mensual equivale a una tasa efectiva anual de 12.68 %.</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "sales_finances/_campo.html" with campo=form.tasa_moratoria %}
+          {% include "sales_finances/_campo.html" with campo=form.tipo_tasa_moratoria %}
+        </div>
+      </fieldset>
+
+      {# ---------- 4. Fechas del ciclo ---------- #}
+      <fieldset class="space-y-4">
+        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">4. Fechas del ciclo de crédito</legend>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {% include "sales_finances/_campo.html" with campo=form.dia_corte %}
+          {% include "sales_finances/_campo.html" with campo=form.hora_corte %}
+          {% include "sales_finances/_campo.html" with campo=form.dia_pago %}
+        </div>
+
+        <p x-show="corte && pago" x-cloak class="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-700">
+          <strong>Resumen:</strong> el ciclo se cierra el día <span x-text="corte"></span> a las <span x-text="hora || '23:59'"></span>
+          y el cliente debe pagar hasta el día <span x-text="pago"></span>.
+        </p>
+      </fieldset>
+
+      <div class="rounded-lg border border-gray-200 px-4 py-3">
+        <label class="flex items-start gap-3 text-sm text-gray-700">
+          {{ form.activo }}
+          <span><strong>{{ form.activo.label }}</strong><br><span class="text-xs text-gray-500">{{ form.activo.help_text }}</span></span>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-2">
+        <button type="submit"
+                class="rounded-lg bg-blue-600 py-3 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+          {% if object %}Guardar cambios{% else %}Guardar cliente{% endif %}
+        </button>
+        <a href="{% url 'sales_finances:cliente_list' %}"
+           class="rounded-lg border border-gray-300 bg-white py-3 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

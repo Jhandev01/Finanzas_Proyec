@@ -1,0 +1,19 @@
+--- a/sales_finances/views.py
++++ b/sales_finances/views.py
+@@ -370,6 +370,10 @@
+ def _procesar_registro_pago(request):
+     cliente = get_object_or_404(Cliente, pk=request.POST.get("cliente_id"), tienda=request.user.tienda)
+     monto_pagado = Decimal(request.POST.get("monto_pagado", "0"))
+     metodo_pago = request.POST.get("metodo_pago", "EFECTIVO")
+
+     if monto_pagado <= 0:
+         return HttpResponse('<div class="alert alert-danger">Ingresa un monto válido.</div>', status=400)
+
+     deuda = _deuda_pendiente_cliente(cliente)
++    # Calculate total pending debt and reject partial payments
++    total_pendiente = redondear_monto(deuda["mora"] + deuda["interes"] + deuda["capital"])
++    if monto_pagado < total_pendiente:
++        return HttpResponse(f'<div class="alert alert-danger">No se permiten pagos parciales. La deuda total pendiente es S/ {total_pendiente:.2f}. Debes pagar el monto completo.</div>', status=400)
+
+     aplicacion = imputar_pago(
+         monto_pagado,

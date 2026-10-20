@@ -1,0 +1,316 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Registrar pago{% endblock %}
+
+{% block content %}
+{% if sin_tienda %}
+<div class="mx-auto max-w-xl rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
+  <h2 class="text-xl font-bold text-gray-900">Esta sección es de cada tienda</h2>
+  <p class="mt-2 text-sm text-gray-500">Tu usuario no pertenece a ninguna tienda, por eso no puede registrar pagos.</p>
+</div>
+{% else %}
+<form id="csrf-form" class="hidden">{% csrf_token %}</form>
+
+<div class="mx-auto max-w-6xl">
+  <div class="mb-5">
+    <p class="text-sm text-gray-500">Hoy, {{ hoy_texto }}</p>
+    <h1 class="text-2xl font-bold text-gray-900">Registrar pago</h1>
+  </div>
+
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-5">
+
+    {# ==================== CLIENTE Y DEUDA ==================== #}
+    <div class="space-y-5 lg:col-span-3">
+      <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        <p class="mb-1.5 text-sm font-semibold text-gray-700">Cliente</p>
+        <div id="cliente-buscador" class="relative">
+          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre o DNI…" autocomplete="off"
+                 role="combobox" aria-expanded="false" aria-controls="lista-clientes"
+                 class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+          <ul id="lista-clientes" role="listbox" class="absolute left-0 right-0 z-20 mt-1 hidden max-h-64 overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg"></ul>
+        </div>
+        <div id="cliente-elegido" class="hidden">
+          <div class="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2.5">
+            <div id="cliente-iniciales" class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700"></div>
+            <div class="min-w-0 flex-1">
+              <p id="cliente-nombre" class="truncate text-sm font-semibold text-gray-900"></p>
+              <p id="cliente-documento" class="text-xs text-gray-500"></p>
+            </div>
+            <button id="cambiar-cliente" type="button" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Cambiar</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="deuda" class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-semibold text-gray-900">Lo que debe pagar hoy</h2>
+        <p id="deuda-sub" class="mb-3 text-sm text-gray-500">Elige un cliente para ver su deuda del ciclo.</p>
+
+        <div id="deuda-contenido" class="hidden">
+          {# Barra de prelación #}
+          <div class="mb-2 flex h-3 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+            <div id="barra-mora" class="bg-red-500"></div><div id="barra-interes" class="bg-amber-400"></div><div id="barra-capital" class="bg-blue-600"></div>
+          </div>
+          <div class="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
+            <div class="rounded-lg bg-red-50 px-2 py-2"><p class="font-medium text-red-700">1.° Mora</p><p id="t-mora" class="text-sm font-semibold text-red-800"></p></div>
+            <div class="rounded-lg bg-amber-50 px-2 py-2"><p class="font-medium text-amber-700">2.° Interés</p><p id="t-interes" class="text-sm font-semibold text-amber-800"></p></div>
+            <div class="rounded-lg bg-blue-50 px-2 py-2"><p class="font-medium text-blue-700">3.° Capital</p><p id="t-capital" class="text-sm font-semibold text-blue-800"></p></div>
+          </div>
+
+          <div id="items" class="divide-y divide-gray-100"></div>
+
+          <div class="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-xs text-gray-600">
+            <p>El pago se aplica en este orden: primero la mora, luego el interés compensatorio y al final el capital.</p>
+            <p id="nota-siguiente" class="mt-1"></p>
+          </div>
+        </div>
+        <p id="sin-deuda" class="hidden rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800"></p>
+      </section>
+    </div>
+
+    {# ==================== COBRO ==================== #}
+    <section class="lg:col-span-2">
+      <div id="caja" class="space-y-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm lg:sticky lg:top-24">
+        <div>
+          <p class="text-sm text-gray-500">Total a cobrar</p>
+          <p id="total" class="text-4xl font-bold text-gray-900">S/ 0.00</p>
+          <p class="mt-1 text-xs text-gray-500">No se aceptan pagos parciales.</p>
+        </div>
+
+        <div>
+          <label for="monto" class="mb-1.5 block text-sm font-semibold text-gray-700">Monto que entrega el cliente</label>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">S/</span>
+            <input id="monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-dinero="1"
+                   class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-lg font-semibold text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+          </div>
+          <div id="rapidos" class="mt-2 flex flex-wrap gap-2"></div>
+          <p id="monto-msg" class="mt-2 text-sm"></p>
+        </div>
+
+        <div>
+          <p class="mb-1.5 text-sm font-semibold text-gray-700">Método de pago</p>
+          <div id="metodos" class="flex flex-wrap gap-2" role="radiogroup" aria-label="Método de pago"></div>
+          <div id="ref-bloque" class="mt-3 hidden">
+            <label for="referencia" class="mb-1 block text-xs font-medium text-gray-600">N.° de operación (obligatorio en Yape, Plin y transferencia)</label>
+            <input id="referencia" type="text" maxlength="30" placeholder="Ej.: 84521973" autocomplete="off"
+                   class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+          </div>
+        </div>
+
+        <p id="error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+
+        <button id="cobrar" type="button" disabled
+                class="w-full rounded-lg bg-blue-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300">
+          Cobrar
+        </button>
+      </div>
+
+      {# ==================== COMPROBANTE ==================== #}
+      <div id="exito" class="hidden rounded-2xl border border-green-200 bg-white p-6 shadow-sm">
+        <div class="text-center">
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <p class="mt-3 text-lg font-bold text-gray-900">Pago registrado</p>
+          <p id="c-sub" class="text-sm text-gray-500"></p>
+        </div>
+        <dl class="mt-5 space-y-1.5 border-t border-dashed border-gray-300 pt-4 text-sm">
+          <div class="flex justify-between"><dt class="text-gray-500">1.° Mora</dt><dd id="c-mora" class="text-gray-900"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">2.° Interés compensatorio</dt><dd id="c-interes" class="text-gray-900"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">3.° Capital</dt><dd id="c-capital" class="text-gray-900"></dd></div>
+          <div class="flex justify-between border-t border-dashed border-gray-300 pt-2 font-semibold"><dt class="text-gray-900">Total pagado</dt><dd id="c-total" class="text-gray-900"></dd></div>
+          <div class="flex justify-between"><dt class="text-gray-500">Recibido</dt><dd id="c-recibido" class="text-gray-900"></dd></div>
+          <div class="flex justify-between font-semibold"><dt class="text-green-700">Vuelto</dt><dd id="c-vuelto" class="text-green-700"></dd></div>
+        </dl>
+        <div class="mt-5 grid grid-cols-2 gap-3 text-center">
+          <a id="c-estado" href="#" class="rounded-lg border border-gray-300 bg-white py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">Ver estado de cuenta</a>
+          <a href="{% url 'sales_finances:registrar_pago' %}" class="rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Nuevo cobro</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+{{ pago_datos|json_script:"pago-datos" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if not sin_tienda %}
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('pago-datos').textContent);
+  const URL_RESUMEN = "{% url 'sales_finances:resumen_pago' %}";
+  const URL_CONFIRMAR = "{% url 'sales_finances:confirmar_pago' %}";
+  const URL_ESTADO = "{% url 'sales_finances:estado_cuenta' 0 %}";
+  const CSRF = document.querySelector('#csrf-form [name=csrfmiddlewaretoken]').value;
+  const $ = (id) => document.getElementById(id);
+  const soles = (v) => 'S/ ' + Number(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const estado = { cliente: null, resumen: null, metodo: 'EFECTIVO', enviando: false };
+
+  // ------------------------------------------------------------ Cliente
+  function dibujarLista() {
+    const q = $('buscar-cliente').value.trim().toLowerCase();
+    const lista = D.clientes.filter((c) => !q || c.nombre.toLowerCase().includes(q) || c.documento.includes(q)).slice(0, 8);
+    $('lista-clientes').innerHTML = lista.length ? lista.map((c) =>
+      '<li><button type="button" role="option" data-cliente="' + c.id + '" class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-gray-100">' +
+      '<span>' + esc(c.nombre) + '</span><span class="text-xs text-gray-500">' + esc(c.documento) + '</span></button></li>').join('')
+      : '<li class="px-3 py-2 text-sm text-gray-500">' + (D.clientes.length ? 'Ningún cliente coincide.' : 'Aún no tienes clientes activos.') + '</li>';
+    $('lista-clientes').classList.remove('hidden');
+    $('buscar-cliente').setAttribute('aria-expanded', 'true');
+  }
+  function cerrarLista() { $('lista-clientes').classList.add('hidden'); $('buscar-cliente').setAttribute('aria-expanded', 'false'); }
+  function elegir(id) {
+    estado.cliente = D.clientes.find((c) => c.id === Number(id)) || null;
+    cerrarLista(); $('buscar-cliente').value = '';
+    dibujarCliente(); cargarResumen();
+  }
+  $('buscar-cliente').addEventListener('focus', dibujarLista);
+  $('buscar-cliente').addEventListener('input', dibujarLista);
+  $('buscar-cliente').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); const b = $('lista-clientes').querySelector('[data-cliente]'); if (b) elegir(b.dataset.cliente); }
+    if (e.key === 'Escape') cerrarLista();
+  });
+  $('lista-clientes').addEventListener('mousedown', (e) => { const b = e.target.closest('[data-cliente]'); if (b) { e.preventDefault(); elegir(b.dataset.cliente); } });
+  $('buscar-cliente').addEventListener('blur', () => setTimeout(cerrarLista, 150));
+  $('cambiar-cliente').addEventListener('click', () => { estado.cliente = null; estado.resumen = null; dibujarCliente(); dibujarDeuda(); dibujarCaja(); $('buscar-cliente').focus(); });
+
+  function dibujarCliente() {
+    const c = estado.cliente;
+    $('cliente-buscador').classList.toggle('hidden', !!c);
+    $('cliente-elegido').classList.toggle('hidden', !c);
+    if (!c) return;
+    $('cliente-iniciales').textContent = c.iniciales;
+    $('cliente-nombre').textContent = c.nombre;
+    $('cliente-documento').textContent = c.documento ? 'Documento ' + c.documento : 'Sin documento';
+  }
+
+  // ------------------------------------------------------------ Deuda del ciclo
+  let pedido = 0;
+  async function cargarResumen() {
+    estado.resumen = null; dibujarDeuda(); dibujarCaja();
+    if (!estado.cliente) return;
+    $('deuda-sub').textContent = 'Calculando la deuda al día de hoy…';
+    const numero = ++pedido;
+    try {
+      const r = await (await fetch(URL_RESUMEN + '?cliente=' + estado.cliente.id)).json();
+      if (numero !== pedido) return;
+      estado.resumen = r.ok ? r : null;
+      if (!r.ok) $('deuda-sub').textContent = r.mensaje;
+    } catch (e) {
+      if (numero === pedido) $('deuda-sub').textContent = 'No se pudo cargar la deuda. Revisa tu conexión.';
+    }
+    dibujarDeuda(); dibujarCaja();
+  }
+
+  function dibujarDeuda() {
+    const r = estado.resumen;
+    const conDeuda = r && r.exigible > 0;
+    $('deuda-contenido').classList.toggle('hidden', !conDeuda);
+    $('sin-deuda').classList.toggle('hidden', !(r && !conDeuda));
+    if (!r) { if (!estado.cliente) $('deuda-sub').textContent = 'Elige un cliente para ver su deuda del ciclo.'; return; }
+    if (!conDeuda) {
+      $('deuda-sub').textContent = '';
+      $('sin-deuda').textContent = estado.cliente.nombre + ' no tiene pagos pendientes. Está al día.';
+      return;
+    }
+    $('deuda-sub').textContent = r.hayAtraso ? 'Tiene pagos atrasados desde el ' + r.fecha + '.' : 'Pagos que vencen el ' + r.fecha + '.';
+    const t = r.exigible || 1;
+    $('barra-mora').style.width = (r.mora / t * 100) + '%';
+    $('barra-interes').style.width = (r.interes / t * 100) + '%';
+    $('barra-capital').style.width = (r.capital / t * 100) + '%';
+    $('t-mora').textContent = soles(r.mora); $('t-interes').textContent = soles(r.interes); $('t-capital').textContent = soles(r.capital);
+    $('items').innerHTML = r.items.map((i) => {
+      const esMora = i.grupo === 'mora';
+      const desglose = esMora ? '' : '<p class="text-xs text-gray-400">Interés ' + soles(i.interes) + ' · capital ' + soles(i.capital) + '</p>';
+      return '<div class="flex items-start justify-between gap-3 py-2.5">' +
+        '<div class="min-w-0"><p class="text-sm font-medium ' + (esMora ? 'text-red-700' : 'text-gray-900') + '">' + esc(i.descripcion) + '</p>' +
+        '<p class="text-xs ' + (esMora || i.vencida ? 'text-red-600' : 'text-gray-500') + '">' + esc(i.detalle) + '</p>' + desglose + '</div>' +
+        '<p class="whitespace-nowrap text-sm font-semibold ' + (esMora ? 'text-red-700' : 'text-gray-900') + '">' + soles(i.monto) + '</p></div>';
+    }).join('');
+    let nota = 'Deuda total del cliente: ' + soles(r.deudaTotal) + '.';
+    if (r.siguiente) nota += ' Su siguiente pago será el ' + r.siguiente.fecha + ' por ' + soles(r.siguiente.monto) + '.';
+    $('nota-siguiente').textContent = nota;
+  }
+
+  // ------------------------------------------------------------ Caja
+  function montoIngresado() { const v = parseFloat($('monto').value); return isNaN(v) ? 0 : Math.round(v * 100) / 100; }
+
+  function dibujarRapidos() {
+    const r = estado.resumen;
+    if (!r || r.exigible <= 0) { $('rapidos').innerHTML = ''; return; }
+    const opciones = [{ v: r.exigible, t: 'Monto exacto' }];
+    [10, 20, 50, 100, 200, 500].forEach((b) => {
+      const v = Math.ceil(r.exigible / b) * b;
+      if (v > r.exigible && !opciones.some((o) => o.v === v) && opciones.length < 5) opciones.push({ v, t: soles(v) });
+    });
+    $('rapidos').innerHTML = opciones.map((o) =>
+      '<button type="button" data-monto="' + o.v + '" class="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50">' + o.t + '</button>').join('');
+  }
+  $('rapidos').addEventListener('click', (e) => { const b = e.target.closest('[data-monto]'); if (b) { $('monto').value = Number(b.dataset.monto).toFixed(2); dibujarCaja(false); } });
+  $('monto').addEventListener('input', () => dibujarCaja(false));
+
+  function dibujarMetodos() {
+    $('metodos').innerHTML = D.metodos.map((m) => {
+      const activo = estado.metodo === m.clave;
+      return '<button type="button" role="radio" aria-checked="' + activo + '" data-metodo="' + m.clave + '" class="rounded-full border px-3 py-1.5 text-sm ' +
+        (activo ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50') + '">' + m.texto + '</button>';
+    }).join('');
+    $('ref-bloque').classList.toggle('hidden', estado.metodo === 'EFECTIVO');
+  }
+  $('metodos').addEventListener('click', (e) => { const b = e.target.closest('[data-metodo]'); if (b) { estado.metodo = b.dataset.metodo; dibujarMetodos(); } });
+
+  function dibujarCaja(rehacerRapidos = true) {
+    const r = estado.resumen;
+    const exigible = r ? r.exigible : 0;
+    $('total').textContent = soles(exigible);
+    if (rehacerRapidos) { dibujarRapidos(); $('monto').value = ''; }
+    const m = montoIngresado();
+    const msg = $('monto-msg');
+    let valido = false;
+    if (!r || exigible <= 0) { msg.textContent = ''; }
+    else if (!m) { msg.className = 'mt-2 text-sm text-gray-500'; msg.textContent = 'Ingresa el monto o usa un botón rápido.'; }
+    else if (m < exigible) { msg.className = 'mt-2 text-sm font-medium text-red-600'; msg.textContent = 'Pago parcial no permitido: faltan ' + soles(exigible - m) + '.'; }
+    else { valido = true; msg.className = 'mt-2 text-sm font-semibold text-green-700'; msg.textContent = m > exigible ? 'Vuelto: ' + soles(m - exigible) : 'Monto exacto, sin vuelto.'; }
+    $('cobrar').disabled = !valido || estado.enviando;
+    $('cobrar').textContent = estado.enviando ? 'Registrando…' : (exigible > 0 ? 'Cobrar ' + soles(exigible) : 'Cobrar');
+    $('error').classList.add('hidden');
+  }
+
+  $('cobrar').addEventListener('click', async () => {
+    if ($('cobrar').disabled) return;
+    estado.enviando = true; dibujarCaja(false);
+    try {
+      const resp = await fetch(URL_CONFIRMAR, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify({ cliente: estado.cliente.id, monto: montoIngresado(), metodo: estado.metodo, referencia: $('referencia').value }) });
+      const r = await resp.json();
+      if (!r.ok) {
+        estado.enviando = false; dibujarCaja(false);
+        $('error').textContent = r.mensaje; $('error').classList.remove('hidden');
+        cargarResumen();
+        return;
+      }
+      $('caja').classList.add('hidden'); $('exito').classList.remove('hidden');
+      $('c-sub').textContent = r.cliente + ' · ' + r.fecha + ' · ' + r.metodo;
+      $('c-mora').textContent = soles(r.reparto.mora); $('c-interes').textContent = soles(r.reparto.interes); $('c-capital').textContent = soles(r.reparto.capital);
+      $('c-total').textContent = soles(r.aplicado); $('c-recibido').textContent = soles(r.recibido); $('c-vuelto').textContent = soles(r.vuelto);
+      $('c-estado').href = URL_ESTADO.replace(/0\/$/, r.clienteId + '/');
+      $('deuda-sub').textContent = 'Pago aplicado. Así queda su deuda:';
+      estado.enviando = false;
+      cargarResumen();
+    } catch (e) {
+      estado.enviando = false; dibujarCaja(false);
+      $('error').textContent = 'No se pudo registrar el pago. Revisa tu conexión e inténtalo de nuevo.'; $('error').classList.remove('hidden');
+    }
+  });
+
+  // ------------------------------------------------------------ Inicio
+  dibujarMetodos();
+  if (D.clienteInicial) { const c = D.clientes.find((x) => String(x.id) === String(D.clienteInicial)); if (c) estado.cliente = c; }
+  dibujarCliente(); dibujarCaja();
+  if (estado.cliente) cargarResumen();
+})();
+</script>
+{% endif %}
+{% endblock %}

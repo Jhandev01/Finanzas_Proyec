@@ -1,0 +1,62 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Dar de baja el producto{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg px-4 py-8">
+  <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+
+    <div class="text-center">
+      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
+        <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+      </div>
+      <h2 class="mt-4 text-2xl font-bold text-gray-900">¿Dar de baja este producto?</h2>
+      <p class="mt-2 text-sm text-gray-600">
+        El producto quedará <strong>inactivo</strong> y ya no aparecerá al registrar ventas.
+        Las ventas anteriores se conservan, y puedes reactivarlo desde «Editar».
+      </p>
+    </div>
+
+    <dl class="mt-6 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-gray-50 text-sm">
+      <div class="flex justify-between gap-4 px-4 py-3">
+        <dt class="text-gray-500">Producto</dt>
+        <dd class="text-right font-semibold text-gray-900">{{ object.nombre }}</dd>
+      </div>
+      <div class="flex justify-between gap-4 px-4 py-3">
+        <dt class="text-gray-500">Marca</dt>
+        <dd class="text-gray-900">{{ object.marca|default:"—" }}</dd>
+      </div>
+      <div class="flex justify-between gap-4 px-4 py-3">
+        <dt class="text-gray-500">Precio contado</dt>
+        <dd class="text-gray-900">S/ {{ object.precio_contado|floatformat:2 }}</dd>
+      </div>
+      <div class="flex justify-between gap-4 px-4 py-3">
+        <dt class="text-gray-500">Precio crédito</dt>
+        <dd class="font-semibold text-gray-900">S/ {{ object.precio_credito|floatformat:2 }}</dd>
+      </div>
+      <div class="flex justify-between gap-4 px-4 py-3">
+        <dt class="text-gray-500">Tipo de venta</dt>
+        <dd class="text-gray-900">{{ object.get_tipo_venta_permitida_display }}</dd>
+      </div>
+      <div class="flex justify-between gap-4 px-4 py-3">
+        <dt class="text-gray-500">Tipo de crédito</dt>
+        <dd class="text-gray-900">{{ object.get_tipo_credito_permitido_display }}</dd>
+      </div>
+    </dl>
+
+    <form method="post" class="mt-6 grid grid-cols-2 gap-3">
+      {% csrf_token %}
+      <button type="submit"
+              class="rounded-lg bg-red-600 py-3 text-sm font-medium text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300">
+        Sí, dar de baja
+      </button>
+      <a href="{% url 'catalog:producto_list' %}"
+         class="rounded-lg border border-gray-300 bg-white py-3 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">
+        Cancelar
+      </a>
+    </form>
+  </div>
+</div>
+{% endblock %}
