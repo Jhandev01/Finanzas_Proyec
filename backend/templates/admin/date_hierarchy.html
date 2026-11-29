@@ -1,0 +1,16 @@
+{# Igual a la plantilla de Django 6.1. Solo cambia "Filter by", que no tiene traducción al español. #}
+{% if show %}
+<nav class="toplinks" aria-labelledby="date-hierarchy-label">
+<span id="date-hierarchy-label">Filtrar por {{ field_name }}</span>
+{% block date-hierarchy-toplinks %}
+{% block date-hierarchy-back %}
+{% if back %}<a href="{{ back.link }}" class="date-back">&lsaquo; {{ back.title }}</a>{% endif %}
+{% endblock %}
+{% block date-hierarchy-choices %}
+{% for choice in choices %}
+{% if choice.link %}<a href="{{ choice.link }}">{{ choice.title }}</a>{% else %}{{ choice.title }}{% endif %}
+{% endfor %}
+{% endblock %}
+{% endblock %}
+</nav>
+{% endif %}

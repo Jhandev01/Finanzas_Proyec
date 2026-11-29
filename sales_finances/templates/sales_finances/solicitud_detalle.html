@@ -1,0 +1,103 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Solicitud de {{ solicitud }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  [x-cloak] { display: none !important; }
+  .campo-error input, .campo-error select, .campo-error textarea { border-color: #ef4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-5">
+  <a href="{% url 'sales_finances:solicitud_list' %}" class="text-sm text-blue-600">← Solicitudes</a>
+
+  <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-bold text-gray-900">{{ solicitud }}</h1>
+      <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-800">{{ solicitud.get_estado_display }}</span>
+    </div>
+
+    <h2 class="mt-5 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">1. Datos del cliente</h2>
+    <dl class="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+      <div><dt class="text-gray-500">DNI</dt><dd class="font-semibold text-gray-900">{{ solicitud.documento }}</dd></div>
+      <div><dt class="text-gray-500">Celular</dt><dd class="font-semibold text-gray-900">{{ solicitud.telefono }}</dd></div>
+      <div><dt class="text-gray-500">Correo (su usuario)</dt><dd class="break-all font-semibold text-gray-900">{{ solicitud.usuario.email }}</dd></div>
+      <div><dt class="text-gray-500">Autorizó el uso de sus datos</dt><dd class="font-semibold text-gray-900">{{ solicitud.fecha_consentimiento|date:"d/m/Y H:i" }}</dd></div>
+    </dl>
+
+    {% if editable %}
+      <p class="mt-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900">Antes de aprobar, comprueba su identidad con su DNI: el sistema no puede confirmarla y el correo no está verificado.</p>
+    {% endif %}
+    {% if editable and existente %}
+      <p role="alert" class="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
+        <strong>Este DNI ya está registrado</strong> en tu tienda a nombre de {{ existente }}{% if not existente.activo %} (dado de baja){% endif %}.
+        Por seguridad, las cuentas no se vinculan y la solicitud no se puede aprobar. Compruébalo con el cliente y recházala con el motivo.
+        <a class="font-semibold underline" href="{% url 'sales_finances:cliente_update' existente.pk %}">Ver cliente registrado</a>
+      </p>
+    {% endif %}
+    {% if editable and repetidas %}
+      <div class="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>Hay otras solicitudes con este DNI:</strong>
+        <ul class="mt-1 list-disc pl-5">
+          {% for s in repetidas %}<li>{{ s }} ({{ s.usuario.email }}) · {{ s.get_estado_display }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+    {% if solicitud.estado == 'RECHAZADA' %}
+      <p class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"><strong>Motivo del rechazo:</strong> {{ solicitud.motivo_rechazo }}</p>
+    {% endif %}
+    <a href="{% url 'restablecer_clave' solicitud.usuario_id %}" class="mt-4 inline-block text-sm font-semibold text-blue-600">Restablecer su contraseña</a>
+    {% if solicitud.fecha_revision %}
+      <p class="mt-4 text-xs text-gray-500">Última revisión: {{ solicitud.fecha_revision|date:"d/m/Y H:i" }}{% if solicitud.revisado_por %}, por {{ solicitud.revisado_por.email }}{% endif %}.</p>
+    {% endif %}
+  </section>
+
+  {% if not editable and solicitud.version and solicitud.estado == 'ACEPTADA' %}
+  <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+    <h2 class="text-base font-bold text-gray-900">Condiciones aceptadas el {{ solicitud.fecha_respuesta|date:"d/m/Y H:i" }}</h2>
+    <dl class="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+      <div><dt class="text-gray-500">Límite de crédito</dt><dd class="font-semibold text-gray-900">{{ solicitud.moneda }} {{ solicitud.limite_credito|floatformat:2 }}</dd></div>
+      <div><dt class="text-gray-500">Máximo de cuotas</dt><dd class="font-semibold text-gray-900">{{ solicitud.max_meses_credito }}</dd></div>
+      <div><dt class="text-gray-500">Tasa de interés</dt><dd class="font-semibold text-gray-900">{{ solicitud.tasa_interes_legible }}</dd></div>
+      <div><dt class="text-gray-500">Tasa moratoria</dt><dd class="font-semibold text-gray-900">{{ solicitud.tasa_moratoria_legible }}</dd></div>
+      <div><dt class="text-gray-500">Corte</dt><dd class="font-semibold text-gray-900">Día {{ solicitud.dia_corte }} a las {{ solicitud.hora_corte|time:"H:i" }}</dd></div>
+      <div><dt class="text-gray-500">Pago</dt><dd class="font-semibold text-gray-900">Día {{ solicitud.dia_pago }}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if editable and not existente %}
+  <form method="post" class="space-y-8 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8"
+        x-data="{
+          tipoInteres: 'EFECTIVA', tipoMora: 'EFECTIVA', corte: '', hora: '', pago: '',
+          leer() {
+            const v = (n) => { const e = this.$root.querySelector('[name=' + n + ']'); return e ? e.value : ''; };
+            this.tipoInteres = v('tipo_tasa_interes') || 'EFECTIVA';
+            this.tipoMora = v('tipo_tasa_moratoria') || 'EFECTIVA';
+            this.corte = v('dia_corte'); this.hora = v('hora_corte'); this.pago = v('dia_pago');
+          }
+        }" x-init="leer()" @input="leer()" @change="leer()">
+    {% csrf_token %}
+    {% if solicitud.version %}
+      <p class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">Ya enviaste una propuesta. Si la cambias, el cliente tendrá que aceptar las nuevas condiciones.</p>
+    {% endif %}
+    {% if form.errors %}
+      <p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Revisa los campos marcados.</p>
+    {% endif %}
+    {% include "sales_finances/_condiciones.html" %}
+    <button type="submit" name="accion" value="aprobar" class="w-full rounded-lg bg-green-700 py-3 text-sm font-bold text-white hover:bg-green-800">{% if solicitud.version %}Enviar nuevas condiciones{% else %}Aprobar y enviar condiciones al cliente{% endif %}</button>
+  </form>
+  {% endif %}
+
+  {% if editable %}
+  <form method="post" class="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+    {% csrf_token %}
+    <h2 class="text-base font-bold text-gray-900">Rechazar solicitud</h2>
+    {% include "sales_finances/_campo.html" with campo=rechazo.motivo %}
+    <button type="submit" name="accion" value="rechazar" class="rounded-lg border border-red-300 bg-white px-5 py-2.5 text-sm font-bold text-red-700 hover:bg-red-50">Rechazar solicitud</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

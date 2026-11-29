@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 
@@ -87,7 +88,8 @@ class Cliente(models.Model):
         default=1, validators=[MinValueValidator(1, message=MSG_MIN), MaxValueValidator(36, message=MSG_MAX)],
     )
     capitalizacion = models.CharField(
-        max_length=10, choices=CAPITALIZACION_CHOICES, default="MENSUAL",
+        # Norma del curso (U1-07, diapositivas 9 y 23): si no se indica, la capitalización es diaria.
+        max_length=10, choices=CAPITALIZACION_CHOICES, default="DIARIA",
         help_text="Solo aplica cuando la tasa de interes es nominal",
     )
     dia_corte = models.PositiveSmallIntegerField(
@@ -113,6 +115,103 @@ class Cliente(models.Model):
     @property
     def credito_disponible(self):
         return self.limite_credito - self.saldo_utilizado
+
+
+# Condiciones del crédito que fija la tienda y que el cliente debe aceptar.
+CAMPOS_CONDICIONES = [
+    "moneda", "limite_credito", "max_meses_credito",
+    "tasa_interes", "tipo_tasa_interes", "capitalizacion",
+    "tasa_moratoria", "tipo_tasa_moratoria",
+    "dia_corte", "hora_corte", "dia_pago",
+]
+
+
+class SolicitudCredito(models.Model):
+    """
+    Inscripción de una persona que quiere crédito en una tienda.
+    Se guarda aparte de Cliente: mientras no acepte las condiciones de la tienda,
+    no tiene crédito y no entra en ningún cálculo (ver inscripcion.py).
+    Al final queda como constancia de las condiciones que aceptó.
+    """
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "En revisión"
+        RECHAZADA = "RECHAZADA", "Rechazada"
+        POR_ACEPTAR = "POR_ACEPTAR", "Condiciones por aceptar"
+        NO_ACEPTADA = "NO_ACEPTADA", "Condiciones no aceptadas"
+        ACEPTADA = "ACEPTADA", "Condiciones aceptadas"
+
+    # Estados en los que le toca actuar a la tienda.
+    POR_REVISAR = (Estado.PENDIENTE, Estado.NO_ACEPTADA)
+
+    tienda = models.ForeignKey(Tienda, on_delete=models.PROTECT, related_name="solicitudes")
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="solicitud_credito")
+    nombres = models.CharField(max_length=100, validators=[validar_nombre_persona])
+    apellidos = models.CharField(max_length=100, validators=[validar_nombre_persona])
+    documento = models.CharField(max_length=30, validators=[validar_dni])
+    telefono = models.CharField(max_length=30, validators=[validar_celular])
+    fecha_consentimiento = models.DateTimeField(help_text="Cuándo autorizó el uso de sus datos personales")
+
+    estado = models.CharField(max_length=15, choices=Estado.choices, default=Estado.PENDIENTE)
+    motivo_rechazo = models.CharField(max_length=255, blank=True)
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="solicitudes_revisadas")
+    fecha_revision = models.DateTimeField(null=True, blank=True)
+    fecha_respuesta = models.DateTimeField(null=True, blank=True, help_text="Cuándo respondió a las condiciones")
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    # Condiciones propuestas por la tienda (vacías hasta que las fija).
+    version = models.PositiveIntegerField(default=0, help_text="Aumenta cada vez que la tienda cambia las condiciones")
+    moneda = models.CharField(max_length=3, default="PEN")
+    limite_credito = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    max_meses_credito = models.PositiveSmallIntegerField(null=True, blank=True)
+    tasa_interes = models.DecimalField(max_digits=18, decimal_places=7, null=True, blank=True)
+    tipo_tasa_interes = models.CharField(
+        max_length=10, choices=TIPO_TASA_CHOICES, default=TIPO_TASA_EFECTIVA)
+    capitalizacion = models.CharField(max_length=10, choices=CAPITALIZACION_CHOICES, default="DIARIA")
+    tasa_moratoria = models.DecimalField(max_digits=18, decimal_places=7, null=True, blank=True)
+    tipo_tasa_moratoria = models.CharField(
+        max_length=10, choices=TIPO_TASA_CHOICES, default=TIPO_TASA_EFECTIVA)
+    dia_corte = models.PositiveSmallIntegerField(null=True, blank=True)
+    hora_corte = models.TimeField(null=True, blank=True)
+    dia_pago = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-fecha_creacion"]
+        verbose_name = "Solicitud de crédito"
+        verbose_name_plural = "Solicitudes de crédito"
+
+    def __str__(self):
+        return f"{self.nombres} {self.apellidos}"
+
+    def condiciones(self):
+        return {campo: getattr(self, campo) for campo in CAMPOS_CONDICIONES}
+
+    def cliente_con_el_mismo_dni(self):
+        """Cliente de la misma tienda con ese DNI (activo o dado de baja), o None."""
+        return Cliente.objects.filter(tienda_id=self.tienda_id, documento=self.documento).first()
+
+    def marcar_revision(self, usuario):
+        self.revisado_por = usuario
+        self.fecha_revision = timezone.now()
+
+    def _tasa_legible(self, tasa, tipo):
+        if tasa is None:
+            return ""
+        texto = f"{format((tasa * 100).normalize(), 'f')} % {'nominal' if tipo == TIPO_TASA_NOMINAL else 'efectiva'} anual"
+        if tipo == TIPO_TASA_NOMINAL:
+            texto += f", capitalización {self.get_capitalizacion_display().lower()}"
+        return texto
+
+    @property
+    def tasa_interes_legible(self):
+        return self._tasa_legible(self.tasa_interes, self.tipo_tasa_interes)
+
+    @property
+    def tasa_moratoria_legible(self):
+        return self._tasa_legible(self.tasa_moratoria, self.tipo_tasa_moratoria)
 
 
 class Venta(models.Model):
@@ -155,7 +254,7 @@ class Venta(models.Model):
         help_text="Tasa moratoria vigente cuando se hizo la venta (decimal anual)",
     )
     tipo_tasa_moratoria_pactada = models.CharField(max_length=10, choices=TIPO_TASA_CHOICES, default=TIPO_TASA_EFECTIVA)
-    capitalizacion_pactada = models.CharField(max_length=10, choices=CAPITALIZACION_CHOICES, default="MENSUAL")
+    capitalizacion_pactada = models.CharField(max_length=10, choices=CAPITALIZACION_CHOICES, default="DIARIA")
 
     estado = models.CharField(max_length=10, choices=ESTADO_CHOICES, default="PENDIENTE")
 

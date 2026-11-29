@@ -34,7 +34,7 @@ from .panel_cliente import (
     obligaciones_del_ciclo,
 )
 from .permissions import staff_requerido
-from .services import generar_corte
+from .services import actualizar_moras, cerrar_listados, sincronizar_cliente
 from .utils_finance import redondear_monto
 
 CERO = Decimal("0.00")
@@ -127,7 +127,7 @@ def resumen_pago(request):
 
     hoy = timezone.localdate()
     # Actualiza la mora al día de hoy antes de cobrar (días de atraso reales).
-    generar_corte(tienda=request.user.tienda, fecha_corte=hoy)
+    actualizar_moras(cliente, hoy)
     d = _deuda_actual(cliente, hoy)
 
     items = []
@@ -215,10 +215,12 @@ def _registrar_pago(request, cliente_id, monto, metodo, referencia):
     if referencia and not re.fullmatch(r"[A-Za-z0-9-]{4,30}", referencia):
         return {"ok": False, "mensaje": "El n.° de operación debe tener entre 4 y 30 letras, números o guiones."}
 
-    hoy = timezone.localdate()
-    generar_corte(tienda=request.user.tienda, fecha_corte=hoy)
+    ahora = timezone.localtime()
+    hoy = ahora.date()
 
     with transaction.atomic():
+        # Antes de cobrar se ponen al día la mora y los listados, con los días reales de atraso.
+        listados = sincronizar_cliente(cliente, ahora)
         d = _deuda_actual(cliente, hoy)
         exigible = d["exigible"]
         if exigible <= 0:
@@ -265,6 +267,9 @@ def _registrar_pago(request, cliente_id, monto, metodo, referencia):
             else:
                 venta.estado = "PAGADA"
                 venta.save(update_fields=["estado"])
+            # Una mora de S/ 0.00 no genera cobro, pero también termina al pagar lo vencido.
+            origen = {"cuota": cuota} if cuota else {"venta": venta}
+            Mora.objects.filter(cliente=cliente, **origen).exclude(estado="PAGADA").update(estado="PAGADA")
             ventas_tocadas.add(venta.id)
 
         # Estado de las ventas en cuotas que recibieron pagos
@@ -279,6 +284,8 @@ def _registrar_pago(request, cliente_id, monto, metodo, referencia):
             if venta.estado != nuevo:
                 venta.estado = nuevo
                 venta.save(update_fields=["estado"])
+
+        cerrar_listados(cliente, listados, ahora)
 
     return {
         "ok": True,

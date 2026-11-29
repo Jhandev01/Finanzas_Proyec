@@ -3,6 +3,7 @@
 {% block title %}Mi cuenta{% endblock %}
 
 {% block content %}
+{% include "sales_finances/_mensajes.html" %}
 {% if sin_cliente %}
 <div class="mx-auto max-w-xl rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
   <svg class="mx-auto h-12 w-12 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -95,15 +96,17 @@
       <p class="mb-4 text-xs text-gray-500">Tasa pactada: {{ tasa_texto }}. Simula una compra hecha hoy.</p>
 
       <label for="sim-monto" class="text-sm font-medium text-gray-700">Monto de la compra</label>
+      <p id="ayuda-sim-monto" class="mt-1 text-xs leading-snug text-gray-500">Mueve la barra para elegir cuánto comprarías. Es solo una simulación: no registra una compra.</p>
       <div class="mt-1 mb-4 flex items-center gap-3">
-        <input type="range" id="sim-monto" min="0" max="{{ cliente.limite_credito|floatformat:0 }}" step="10" value="0" class="flex-1 accent-blue-600">
+        <input type="range" id="sim-monto" aria-describedby="ayuda-sim-monto" min="0" max="{{ cliente.limite_credito|floatformat:0 }}" step="10" value="0" class="flex-1 accent-blue-600">
         <span id="sim-monto-texto" class="w-24 text-right text-sm font-semibold text-gray-900">S/ 0</span>
       </div>
 
       <label for="sim-cuotas" class="text-sm font-medium text-gray-700">Pagar en</label>
-      <select id="sim-cuotas" class="mt-1 mb-4 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+      <select id="sim-cuotas" aria-describedby="ayuda-sim-cuotas" class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
         {% for op in opciones_cuotas %}<option value="{{ op.valor }}">{{ op.texto }}</option>{% endfor %}
       </select>
+      <p id="ayuda-sim-cuotas" class="mb-4 mt-1 text-xs leading-snug text-gray-500">Elige un solo pago a fin de mes o cuotas mensuales, hasta el máximo que aceptaste.</p>
 
       <div id="sim-resultado" class="rounded-lg bg-gray-50 px-4 py-3" aria-live="polite">
         <p id="sim-titulo" class="text-sm font-medium text-gray-600">Mueve la barra para simular</p>
@@ -124,18 +127,18 @@
         <li class="ml-6">
           <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-amber-400 ring-2 ring-amber-100"></span>
           <p class="text-sm font-semibold text-gray-900">Corte: {{ compra_hoy.corte }}</p>
-          <p class="text-xs text-gray-500">Se cierra el ciclo: todo lo que compres hasta ese día entra en el mismo pago. Lo que compres después, pasa al ciclo siguiente.</p>
+          <p class="text-xs text-gray-500">Se cierra el ciclo: todo lo que compres antes de las {{ cliente.hora_corte|time:'H:i' }} de ese día entra en el mismo pago. Lo que compres después, pasa al ciclo siguiente.</p>
         </li>
         <li class="ml-6">
           <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-blue-600 ring-2 ring-blue-100"></span>
           <p class="text-sm font-semibold text-gray-900">Pago a fin de mes: {{ compra_hoy.fin_mes }}</p>
-          <p class="text-xs text-gray-500">Pagas todo en un solo pago, con el interés de los días transcurridos.</p>
+          <p class="text-xs text-gray-500">Pagas todo en un solo pago, con el interés desde el día de la compra hasta esta fecha.</p>
         </li>
         {% if compra_hoy.puede_cuotas %}
         <li class="ml-6">
           <span class="absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-500 ring-2 ring-emerald-100"></span>
           <p class="text-sm font-semibold text-gray-900">Primera cuota: {{ compra_hoy.primera_cuota }}</p>
-          <p class="text-xs text-gray-500">Luego, una cuota cada día {{ dia_pago }} de los meses siguientes.{% if compra_hoy.dias_gracia %} Los {{ compra_hoy.dias_gracia }} días hasta el corte son de gracia: su interés se suma a la deuda antes de calcular la cuota.{% endif %}</p>
+          <p class="text-xs text-gray-500">Luego, una cuota cada día {{ dia_pago }} de los meses siguientes.{% if compra_hoy.dias_gracia %} Los {{ compra_hoy.dias_gracia }} días hasta la fecha de pago de este ciclo ({{ compra_hoy.fin_mes }}) son de gracia: su interés se suma a la deuda antes de calcular la cuota.{% endif %}</p>
         </li>
         {% endif %}
       </ol>

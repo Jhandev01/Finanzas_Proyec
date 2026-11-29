@@ -1,0 +1,100 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Ayuda y asistencia técnica{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl px-4 py-8">
+
+  <h1 class="text-3xl font-extrabold text-gray-900">Ayuda y asistencia técnica</h1>
+  <p class="mt-2 text-gray-600">Guía rápida para usar CrediLocal según tu tipo de cuenta, respuestas a las dudas más comunes y cómo pedir soporte.</p>
+
+  <nav class="mt-6 flex flex-wrap gap-2 text-sm">
+    <a href="#acceso" class="rounded-full border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-700 hover:bg-gray-50">Acceso</a>
+    <a href="#admin-sistema" class="rounded-full border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-700 hover:bg-gray-50">Administrador del sistema</a>
+    <a href="#tienda" class="rounded-full border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-700 hover:bg-gray-50">Tienda</a>
+    <a href="#cliente" class="rounded-full border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-700 hover:bg-gray-50">Cliente</a>
+    <a href="#faq" class="rounded-full border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-700 hover:bg-gray-50">Preguntas frecuentes</a>
+    <a href="#soporte" class="rounded-full border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-700 hover:bg-gray-50">Soporte</a>
+  </nav>
+
+  <section id="acceso" class="mt-8 rounded-xl border border-gray-200 bg-white p-6">
+    <h2 class="text-xl font-bold text-gray-900">1. Acceso al sistema</h2>
+    <ol class="mt-3 list-decimal space-y-2 pl-5 text-gray-700">
+      <li>Abre la página de inicio de sesión e ingresa tu <strong>correo</strong> y tu <strong>contraseña</strong>.</li>
+      <li>Si quieres crédito en una tienda, <a class="font-semibold text-blue-700 underline" href="{% url 'registro' %}">inscríbete como cliente</a>. También puedes pedir en la tienda que te registren en persona. Las cuentas de las tiendas las crea el administrador del sistema.</li>
+      <li>Si no marcas «Mantener la sesión», la sesión se cierra al cerrar el navegador.</li>
+      <li>Por seguridad, el mensaje de error no indica si falló el correo o la contraseña. Cada intento, correcto o fallido, queda en la bitácora de operaciones.</li>
+    </ol>
+  </section>
+
+  <section id="admin-sistema" class="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+    <h2 class="text-xl font-bold text-gray-900">2. Administrador del sistema</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-700">
+      <li><strong>Tiendas → + Nueva tienda:</strong> registra el nombre, el RUC (11 dígitos, válido según SUNAT) y el correo del administrador de la tienda. Al guardar, el sistema muestra la contraseña generada <strong>una sola vez</strong>: anótala y entrégala a la tienda.</li>
+      <li><strong>Restablecer contraseña:</strong> al editar una tienda, aparece su personal. Genera una contraseña temporal para quien la olvidó; tendrá que cambiarla al ingresar.</li>
+      <li><strong>Editar / Desactivar:</strong> una tienda no se elimina; se desactiva (baja lógica) para conservar su historial.</li>
+      <li><strong>Bitácora:</strong> solo tú puedes verla. Muestra las operaciones de todas las tiendas, con filtros por tienda, acción, entidad, usuario y fechas. Es de solo lectura.</li>
+    </ul>
+  </section>
+
+  <section id="tienda" class="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+    <h2 class="text-xl font-bold text-gray-900">3. Tienda (administrador y personal)</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-700">
+      <li><strong>Productos:</strong> registra cada producto con su precio al contado y al crédito.</li>
+      <li><strong>Clientes:</strong> registra al cliente con su documento, su línea de crédito, su tasa compensatoria y su tasa moratoria (nominal o efectiva), su capitalización y sus días de corte y de pago. Al guardar, el sistema genera su usuario y su contraseña para que consulte su cuenta. Solo el administrador de la tienda puede registrar, editar o dar de baja clientes.</li>
+      <li><strong>Solicitudes</strong> (solo el administrador de la tienda, en «Clientes»): revisa a quienes se inscribieron. Comprueba su identidad y recházala con un motivo, o completa la línea de crédito, las tasas y las fechas. Si el DNI ya es de un cliente, no se puede aprobar. Podrás venderle al crédito cuando acepte las condiciones.</li>
+      <li><strong>Ventas:</strong> elige al cliente, agrega productos y escoge <em>Fin de mes</em> o <em>Cuotas</em>. Antes de confirmar se muestran la cuota, los días de gracia y el crédito disponible. No se permite superar la línea de crédito.</li>
+      <li><strong>Registrar pago:</strong> el pago se aplica en este orden: mora, interés compensatorio y capital. El resumen muestra cómo se repartió.</li>
+      <li><strong>Estado de cuenta:</strong> muestra lo que debe cada cliente en el ciclo, las cuotas vencidas y las próximas.</li>
+      <li><strong>Restablecer contraseña</strong> (solo el administrador de la tienda, en «Clientes» o en una solicitud): comprueba la identidad de la persona, genera una contraseña temporal y entrégasela en privado. Se muestra una sola vez.</li>
+    </ul>
+  </section>
+
+  <section id="cliente" class="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+    <h2 class="text-xl font-bold text-gray-900">4. Cliente</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-700">
+      <li><strong>Inscripción:</strong> elige tu tienda y completa tus datos. Mientras la tienda revisa, solo verás el estado de tu solicitud. Si la aprueba, verás las condiciones y decidirás si las aceptas; recién entonces se activa tu crédito. Si la rechaza, verás el motivo y podrás corregir tus datos.</li>
+      <li><strong>Mi cuenta:</strong> muestra el crédito disponible, la deuda, el próximo pago y el cronograma de cuotas.</li>
+      <li><strong>Simular compra:</strong> calcula cuánto pagarías por una compra en cuotas, con tus tasas, antes de comprar.</li>
+      <li>Solo puedes ver tu propia información; los pagos los registra la tienda.</li>
+    </ul>
+  </section>
+
+  <section id="faq" class="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+    <h2 class="text-xl font-bold text-gray-900">5. Preguntas frecuentes</h2>
+    <dl class="mt-3 space-y-4 text-gray-700">
+      <div>
+        <dt class="font-semibold text-gray-900">Olvidé mi contraseña.</dt>
+        <dd>Los clientes deben pedirle al administrador de su tienda que la restablezca, y el personal de las tiendas, al administrador del sistema. Recibirás una contraseña temporal que deberás cambiar al ingresar. Si la recuerdas, puedes cambiarla en el menú con tu nombre: «Cambiar contraseña».</dd>
+      </div>
+      <div>
+        <dt class="font-semibold text-gray-900">¿Por qué no puedo registrar una venta?</dt>
+        <dd>Revisa que el monto no supere el crédito disponible del cliente y que el número de cuotas no pase su plazo máximo.</dd>
+      </div>
+      <div>
+        <dt class="font-semibold text-gray-900">¿Qué son los días de gracia?</dt>
+        <dd>Son los días entre la compra y la fecha de pago del ciclo. Su interés se suma al capital antes de calcular las cuotas. Ejemplo: compra el 15/09, corte el 20/09 y pago el 26/09: 11 días de gracia, y la primera cuota vence el 26/10.</dd>
+      </div>
+      <div>
+        <dt class="font-semibold text-gray-900">¿Cómo se calculan los intereses?</dt>
+        <dd>Con un año de 360 días y meses de 30 días. Las cuotas siguen el método francés vencido ordinario, y la mora genera un interés moratorio por cada día de atraso.</dd>
+      </div>
+      <div>
+        <dt class="font-semibold text-gray-900">Eliminé un cliente o un producto por error.</dt>
+        <dd>No se borra de la base de datos: queda desactivado (baja lógica) y puede reactivarse editándolo.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section id="soporte" class="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-6">
+    <h2 class="text-xl font-bold text-gray-900">6. Soporte técnico</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-gray-700">
+      <li><strong>Primer nivel:</strong> el administrador de tu tienda, que puede revisar tus datos.</li>
+      <li><strong>Segundo nivel:</strong> el administrador del sistema, que puede revisar la bitácora de operaciones.</li>
+      <li><strong>Tercer nivel:</strong> el equipo de desarrollo de CrediLocal{% if soporte_email %}, en <a class="font-semibold text-blue-700 underline" href="mailto:{{ soporte_email }}">{{ soporte_email }}</a>{% endif %}{% if soporte_horario %} ({{ soporte_horario }}){% endif %}.</li>
+      <li>Al reportar un problema, indica tu correo, la fecha y la hora, la pantalla donde ocurrió y una captura del mensaje de error.</li>
+    </ul>
+  </section>
+
+</div>
+{% endblock %}

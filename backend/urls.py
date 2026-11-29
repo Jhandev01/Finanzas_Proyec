@@ -15,9 +15,10 @@ Including another URLconf
     2. Add an URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import include, path
-from core import views
-from sales_finances import cobranza
+from django.contrib.staticfiles.views import serve
+from django.urls import include, path, re_path
+from core import claves, views
+from sales_finances import cobranza, inscripcion
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -25,11 +26,19 @@ urlpatterns = [
     path('ventas/', include('sales_finances.urls', namespace='sales_finances')),
     path('catalog/', include('catalog.urls', namespace='catalog')),
     path('core/', include('core.urls', namespace='core')),
-    # Firebase Authentication API endpoints
-    # Django auth URLs (for logout, password reset, etc.)
-    # Authentication views
+    # Autenticación nativa de Django
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
+    path('cambiar-clave/', claves.cambiar_clave, name='cambiar_clave'),
+    path('restablecer-clave/<int:usuario_id>/', claves.restablecer_clave, name='restablecer_clave'),
+    # Inscripción pública: solo crea cuentas de cliente, pendientes de aprobación
+    path('registro/', inscripcion.registro, name='registro'),
+    # Ayuda y asistencia técnica
+    path('ayuda/', views.ayuda, name='ayuda'),
     # Estado de cuenta list view
     path('estado-cuenta-lista/', cobranza.lista_estados_cuenta, name='estado_cuenta_list'),
+    # Estilos de /admin/. Con DEBUG = False, runserver no los entrega por su cuenta.
+    # Solo da acceso a las carpetas static/ de las aplicaciones. Es para el uso local del
+    # proyecto: en un servidor público los debe entregar el servidor web o WhiteNoise.
+    re_path(r'^static/(?P<path>.*)$', serve, {'insecure': True}),
 ]

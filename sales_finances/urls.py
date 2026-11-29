@@ -4,7 +4,7 @@ Incluir en config/urls.py con:
     path("ventas/", include("sales_finances.urls")),
 """
 from django.urls import path
-from . import pago_pos, panel_cliente, venta_pos, views
+from . import inscripcion, pago_pos, panel_cliente, venta_pos, views
 
 app_name = "sales_finances"
 
@@ -19,6 +19,11 @@ urlpatterns = [
     path("estado-cuenta/<int:cliente_id>/", views.estado_cuenta, name="estado_cuenta"),
     path("mi-cuenta/", panel_cliente.dashboard_cliente, name="dashboard_cliente"),
     path("mi-cuenta/simular/", panel_cliente.simular_compra, name="simular_compra"),
+    # Inscripción de clientes (la página pública está en /registro/)
+    path("mi-solicitud/", inscripcion.mi_solicitud, name="mi_solicitud"),
+    path("mi-solicitud/responder/", inscripcion.responder_condiciones, name="responder_condiciones"),
+    path("solicitudes/", inscripcion.solicitud_list, name="solicitud_list"),
+    path("solicitudes/<int:pk>/", inscripcion.solicitud_detalle, name="solicitud_detalle"),
     # CRUD Cliente
     path("cliente/nuevo/", views.ClienteCreateView.as_view(), name="cliente_create"),
     path("cliente/credenciales-generadas/", views.cliente_credenciales_generadas, name="cliente_credenciales_generadas"),

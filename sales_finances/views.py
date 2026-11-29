@@ -17,7 +17,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Sum
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -30,7 +30,9 @@ from .models import (
 )
 from .forms import ClienteForm, ClienteUpdateForm
 from core.models import Usuario
-from .permissions import staff_requerido, StaffRequeridoMixin
+from .panel_cliente import condiciones_de_venta
+from .permissions import AdminTiendaRequeridoMixin, staff_requerido, StaffRequeridoMixin
+from .services import generar_corte, sincronizar_cliente
 from .utils_finance import (
     calcular_cronograma_frances,
     calcular_interes_compensatorio,
@@ -211,18 +213,9 @@ def _procesar_registro_venta(request):
             status=400,
         )
 
-    hoy = timezone.localdate()
-    fecha_corte_aplicable = proxima_fecha_con_dia(hoy, cliente.dia_corte)  # <-- Usamos la función importada
-    dias_gracia = (fecha_corte_aplicable - hoy).days if hoy.day < cliente.dia_corte else 0
-    if tipo_pago == "CUOTAS":
-        # first day of the month following fecha_corte_aplicable's month
-        if fecha_corte_aplicable.month == 12:
-            next_month_first = date(fecha_corte_aplicable.year + 1, 1, 1)
-        else:
-            next_month_first = date(fecha_corte_aplicable.year, fecha_corte_aplicable.month + 1, 1)
-        fecha_primer_vencimiento = proxima_fecha_con_dia(next_month_first, cliente.dia_pago)
-    else:
-        fecha_primer_vencimiento = fecha_corte_aplicable
+    # Misma regla que el simulador del cliente: usa la fecha y la hora de la compra.
+    fecha_corte_aplicable, dias_gracia, fecha_primer_vencimiento = condiciones_de_venta(
+        cliente, timezone.localtime(), tipo_pago)
 
     # Determine amount to finance (considering grace period interest for cuotas)
     if tipo_pago == "CUOTAS":
@@ -323,25 +316,29 @@ def previsualizar_cuota(request):
     contexto["excede_meses"] = tipo_pago == "CUOTAS" and num_cuotas > cliente.max_meses_credito
 
     if not contexto["excede_limite"] and not contexto["excede_meses"]:
+        ahora = timezone.localtime()
+        _, dias_gracia, vencimiento = condiciones_de_venta(cliente, ahora, tipo_pago)
         if tipo_pago == "CUOTAS":
             contexto["resultado"] = calcular_cronograma_frances(
                 monto_capital=monto_total,
                 tasa=cliente.tasa_interes,
                 tipo_tasa=cliente.tipo_tasa_interes,
                 num_cuotas=num_cuotas,
+                dias_gracia=dias_gracia,
                 capitalizacion=cliente.capitalizacion,
             )
         else:
-            hoy = timezone.localdate()
-            fecha_corte = proxima_fecha_con_dia(hoy, cliente.dia_corte)  # <-- Usamos la función importada
-            dias = max((fecha_corte - hoy).days, 1)
-            contexto["interes_compensatorio"] = calcular_interes_compensatorio(
+            interes = calcular_interes_compensatorio(
                 monto_capital=monto_total,
                 tasa=cliente.tasa_interes,
                 tipo_tasa=cliente.tipo_tasa_interes,
-                dias_transcurridos=dias,
+                dias_transcurridos=(vencimiento - ahora.date()).days,
                 capitalizacion=cliente.capitalizacion,
             )
+            contexto["interes_compensatorio"] = {
+                "interes_compensatorio": interes,
+                "monto_total": redondear_monto(monto_total + interes),
+            }
 
     return render(request, "sales_finances/partials/_cuota_preview.html", contexto)
 
@@ -377,21 +374,29 @@ def consultar_credito_disponible(request):
 @staff_requerido
 def estado_cuenta(request, cliente_id):
     cliente = get_object_or_404(Cliente, pk=cliente_id, tienda=request.user.tienda)
-    # Llamamos a generar_corte como red de seguridad antes de obtener el estado de cuenta
-    from .services import generar_corte
-    generar_corte(tienda=cliente.tienda, fecha_corte=timezone.localdate())
+    ahora = timezone.localtime()
+    # Los listados cuyo corte ya pasó se generan solos; los pagados quedan como constancia.
+    por_pagar = sincronizar_cliente(cliente, ahora)
+    pagados = EstadoCuenta.objects.filter(cliente=cliente, estado="PAGADO")
+    historial = sorted({e.pk: e for e in [*por_pagar, *pagados]}.values(),
+                       key=lambda e: e.fecha_corte, reverse=True)
 
-    ec = (
-        EstadoCuenta.objects.filter(cliente=cliente)
-        .order_by("-fecha_corte")
-        .first()
-    )
-    cliente_en_mora = Mora.objects.filter(cliente=cliente).exclude(estado="PAGADA").exists()
+    if request.GET.get("listado"):
+        elegido = _id_valido(request.GET["listado"])
+        ec = next((e for e in historial if e.pk == elegido), None)
+        if ec is None:
+            raise Http404("Ese listado no es de este cliente.")
+    else:
+        ec = por_pagar[-1] if por_pagar else next(iter(historial), None)
 
+    proximo_corte, _, proximo_pago = condiciones_de_venta(cliente, ahora, "FIN_MES")
     return render(request, "sales_finances/estado_cuenta.html", {
         "cliente": cliente,
         "estado_cuenta": ec,
-        "cliente_en_mora": cliente_en_mora,
+        "detalles": ec.detalles_estado_cuenta.order_by("id") if ec else [],
+        "historial": historial,
+        "proximo_corte": proximo_corte,
+        "proximo_pago": proximo_pago,
     })
 
 
@@ -418,8 +423,7 @@ def _procesar_registro_pago(request):
         return HttpResponse('<div class="alert alert-danger">Ingresa un monto válido.</div>', status=400)
 
     # Ensure EstadoCuenta is up-to-date (red de seguridad)
-    from .services import generar_corte
-    generar_corte(tienda=request.user.tienda, fecha_corte=timezone.localdate())
+    generar_corte(tienda=request.user.tienda)
 
     deuda = _deuda_pendiente_cliente(cliente)
     # Get the latest EstadoCuenta for this cliente
@@ -577,7 +581,7 @@ def _historial_consumo(cliente):
 # VISTAS BASADAS EN CLASE PARA CLIENTE (con control de rol)
 # ---------------------------------------------------------------------------
 
-class ClienteCreateView(StaffRequeridoMixin, CreateView):
+class ClienteCreateView(AdminTiendaRequeridoMixin, CreateView):
     model = Cliente
     form_class = ClienteForm
     template_name = "sales_finances/cliente_form.html"
@@ -598,6 +602,7 @@ class ClienteCreateView(StaffRequeridoMixin, CreateView):
             last_name=form.cleaned_data['apellidos'],
             rol='CLIENTE',
             tienda=self.request.user.tienda,
+            debe_cambiar_clave=True,      # la contraseña generada es temporal
         )
         form.instance.usuario = usuario
         response = super().form_valid(form)
@@ -633,7 +638,7 @@ class ClienteListView(StaffRequeridoMixin, ListView):
         return contexto
 
 
-class ClienteUpdateView(StaffRequeridoMixin, UpdateView):
+class ClienteUpdateView(AdminTiendaRequeridoMixin, UpdateView):
     model = Cliente
     form_class = ClienteUpdateForm
     template_name = "sales_finances/cliente_form.html"
@@ -648,7 +653,7 @@ class ClienteUpdateView(StaffRequeridoMixin, UpdateView):
         return Cliente.objects.filter(tienda=self.request.user.tienda)
 
 
-class ClienteDeleteView(StaffRequeridoMixin, DeleteView):
+class ClienteDeleteView(AdminTiendaRequeridoMixin, DeleteView):
     model = Cliente
     template_name = "sales_finances/cliente_confirm_delete.html"
     success_url = reverse_lazy("sales_finances:cliente_list")

@@ -18,6 +18,7 @@ db.bak
 *.env
 
 # Respaldos y archivos temporales
+respaldos/
 *.bak
 *.backup
 *.log

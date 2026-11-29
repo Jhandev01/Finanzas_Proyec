@@ -14,8 +14,8 @@ Cada tienda registra clientes y ventas a crédito. El sistema calcula el cronogr
 Abre PowerShell en la carpeta donde quieres el proyecto y ejecuta, uno por uno:
 
 ```powershell
-git clone URL_DEL_REPOSITORIO
-cd NOMBRE_DE_LA_CARPETA
+git clone https://github.com/Jhandev01/Finanzas_Proyec.git
+cd Finanzas_Proyec
 
 python -m venv venv
 venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -46,7 +46,7 @@ Abre <http://127.0.0.1:8000/login/> e ingresa con el correo y la contraseña que
 2. El formulario pide el correo del administrador de la tienda. Al guardar, el sistema muestra su contraseña **una sola vez**: anótala. Cierra sesión e ingresa con esas credenciales.
 3. Con la cuenta de la tienda registra **Clientes**, **Productos** y **Ventas**. Cada cliente tiene su tasa, su tipo de tasa (nominal o efectiva) y su capitalización.
 
-No hay registro público: todas las cuentas las crea un administrador.
+Las cuentas de las tiendas las crea el administrador del sistema. Los clientes pueden ser registrados en persona por el administrador de su tienda o **inscribirse** en `/registro/`. Quien se inscribe no tiene crédito hasta que el administrador de la tienda fija las condiciones (**Clientes → Solicitudes**) y el cliente las acepta.
 
 ## Dónde están las fórmulas de finanzas
 
@@ -58,12 +58,28 @@ venv\Scripts\python.exe manage.py probar_formulas
 
 Debe terminar en `26 ejemplos, 0 con diferencias`.
 
+## Pruebas automatizadas
+
+```powershell
+venv\Scripts\python.exe manage.py test
+```
+
+Prueban el login, los permisos por rol, la bitácora, la página de ayuda, las fórmulas (casos de la sección 3.4) y el flujo venta → pago. Debe terminar en `OK`.
+
+## Bitácora de operaciones
+
+Cada operación queda registrada en la tabla `core_registrooperacion`: inicios y cierres de sesión, intentos fallidos, altas, modificaciones y bajas de tiendas, usuarios, clientes y productos, ventas, pagos, moras y estados de cuenta. Se consulta en **Bitácora** (menú superior): solo la ve el administrador general (administrador del sistema o superusuario). Las operaciones de todas las tiendas se registran, pero sus administradores no tienen acceso. Es de solo lectura en la aplicación y en el panel de Django.
+
+## Ayuda
+
+La página **Ayuda** (`/ayuda/`) tiene la guía por rol, preguntas frecuentes y el contacto de soporte. El correo de soporte se configura en `SOPORTE_EMAIL` de `backend/settings.py`.
+
 ## Otros comandos útiles
 
 ```powershell
 venv\Scripts\python.exe manage.py check            # revisa que el proyecto no tenga errores
 venv\Scripts\python.exe manage.py revisar_datos    # lista datos guardados que no pasan las validaciones
-venv\Scripts\python.exe manage.py generar_corte    # genera el corte de mora y el estado de cuenta
+venv\Scripts\python.exe manage.py generar_corte    # genera los listados cuyo corte ya pasó y actualiza la mora
 ```
 
 ## Estructura

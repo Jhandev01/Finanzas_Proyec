@@ -10,8 +10,14 @@
       <h1 class="text-3xl font-extrabold text-gray-900">Clientes</h1>
       <p class="mt-1 text-sm text-gray-600">Quién debe, cuánto crédito le queda y qué día paga, de un vistazo.</p>
     </div>
-    <a href="{% url 'sales_finances:cliente_create' %}"
-       class="inline-block rounded-lg bg-green-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700">+ Nuevo cliente</a>
+    {% if es_admin_tienda %}
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'sales_finances:solicitud_list' %}"
+         class="inline-block rounded-lg px-5 py-3 text-sm font-bold shadow-sm {% if solicitudes_por_revisar %}bg-amber-400 text-gray-900 hover:bg-amber-300{% else %}border border-gray-300 bg-white text-gray-700 hover:bg-gray-50{% endif %}">Solicitudes{% if solicitudes_por_revisar %} ({{ solicitudes_por_revisar }}){% endif %}</a>
+      <a href="{% url 'sales_finances:cliente_create' %}"
+         class="inline-block rounded-lg bg-green-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700">+ Nuevo cliente</a>
+    </div>
+    {% endif %}
   </div>
 
   {% if messages %}
@@ -49,8 +55,9 @@
   <div class="mt-7 flex flex-wrap items-center gap-3">
     <label class="min-w-[240px] flex-1">
       <span class="sr-only">Buscar cliente</span>
-      <input id="buscar-cliente" type="search" maxlength="60" placeholder="Buscar por nombre, DNI o teléfono"
+      <input id="buscar-cliente" type="search" maxlength="60" placeholder="Buscar por nombre, DNI o teléfono" aria-describedby="ayuda-buscar"
              class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+      <span id="ayuda-buscar" class="mt-1 block text-xs text-gray-600">Escribe una parte del dato. Busca entre los clientes de esta página.</span>
     </label>
     <div id="filtros-estado" class="flex flex-wrap gap-2">
       <button type="button" data-filtro="todos" class="filtro rounded-full border px-4 py-2 text-sm font-bold">Todos ({{ resumen.activos }})</button>
@@ -96,11 +103,17 @@
         </div>
       </div>
 
+      {% if es_admin_tienda and t.cliente.usuario_id %}
+      <a href="{% url 'restablecer_clave' t.cliente.usuario_id %}" class="text-xs font-semibold text-blue-600 hover:text-blue-800">Restablecer contraseña</a>
+      {% endif %}
+
       <div class="mt-auto flex items-center gap-2 border-t border-gray-100 pt-3">
         <a href="{% url 'sales_finances:estado_cuenta' t.cliente.id %}"
            class="flex-1 rounded-lg bg-blue-600 px-3 py-2.5 text-center text-sm font-bold text-white hover:bg-blue-700">Ver estado de cuenta</a>
+        {% if es_admin_tienda %}
         <a href="{% url 'sales_finances:cliente_update' t.cliente.id %}" class="px-2 py-2 text-sm font-bold text-blue-600 hover:text-blue-800">Editar</a>
         <a href="{% url 'sales_finances:cliente_delete' t.cliente.id %}" class="px-2 py-2 text-sm font-bold text-red-600 hover:text-red-800">Eliminar</a>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
@@ -122,8 +135,10 @@
   {% else %}
   <div class="mt-10 rounded-2xl bg-white py-14 text-center shadow-sm">
     <p class="text-gray-500">No hay clientes registrados.</p>
+    {% if es_admin_tienda %}
     <a href="{% url 'sales_finances:cliente_create' %}"
        class="mt-4 inline-block rounded-lg bg-green-600 px-5 py-3 text-sm font-bold text-white hover:bg-green-700">Registrar primer cliente</a>
+    {% endif %}
   </div>
   {% endif %}
 </div>

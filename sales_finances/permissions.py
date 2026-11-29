@@ -13,6 +13,27 @@ def _staff_sin_tienda(user):
             and getattr(user, 'tienda_id', None) is None)
 
 
+def es_admin_de_tienda(user):
+    """True solo para el administrador de una tienda (no para vendedores, gerentes ni el administrador general)."""
+    return (user.is_authenticated and getattr(user, 'tienda_id', None) is not None
+            and (user.is_superuser or getattr(user, 'rol', None) == 'ADMINISTRADOR'))
+
+
+def _redirigir_no_admin(request):
+    messages.error(request, "Solo el administrador de la tienda puede hacer esto.")
+    return redirect('home')
+
+
+def admin_tienda_requerido(view_func):
+    """Vistas basadas en función, solo para el administrador de la tienda. Usar junto con login_required."""
+    @wraps(view_func)
+    def _wrapped_view(request, *args, **kwargs):
+        if request.user.is_authenticated and not es_admin_de_tienda(request.user):
+            return _redirigir_no_admin(request)
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
+
+
 def _redirigir_sin_tienda(request):
     messages.error(
         request,
@@ -96,6 +117,17 @@ class StaffRequeridoMixin(LoginRequiredMixin, UserPassesTestMixin):
             messages.error(self.request, "No tienes permiso para acceder a esta sección. Dirígete a tu cuenta de cliente.")
             return redirect('sales_finances:dashboard_cliente')
         # De lo contrario, comportamiento padrão de LoginRequiredMixin (redirige al login)
+        return super().handle_no_permission()
+
+
+class AdminTiendaRequeridoMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Vistas basadas en clase, solo para el administrador de la tienda."""
+    def test_func(self):
+        return es_admin_de_tienda(self.request.user)
+
+    def handle_no_permission(self):
+        if self.request.user.is_authenticated:
+            return _redirigir_no_admin(self.request)
         return super().handle_no_permission()
 
 

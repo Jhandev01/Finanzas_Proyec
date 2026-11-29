@@ -1,0 +1,124 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Bitácora de operaciones{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-6xl px-4 py-8">
+
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-extrabold text-gray-900">Bitácora de operaciones</h1>
+      <p class="mt-1 text-sm text-gray-600">
+        {% if tienda_elegida %}Operaciones de <strong>{{ tienda_elegida.nombre }}</strong>:{% else %}Registro automático de las operaciones de todas las tiendas:{% endif %} inicios de sesión, altas, modificaciones, bajas, ventas y pagos.
+      </p>
+    </div>
+    <p class="text-sm font-semibold text-gray-700">{{ total_filtrado }} registro{{ total_filtrado|pluralize }}</p>
+  </div>
+
+  {% if messages %}
+    <div class="mt-4 space-y-2">
+      {% for message in messages %}
+        <div class="rounded-lg px-4 py-3 text-sm {% if message.tags == 'success' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="get" class="mt-6 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="text-xs font-semibold text-gray-600 sm:col-span-2">Tienda
+      <select name="tienda" aria-describedby="ayuda-tienda" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900">
+        <option value="">Todas las tiendas</option>
+        {% for t in tiendas %}
+          <option value="{{ t.pk }}" {% if t == tienda_elegida %}selected{% endif %}>{{ t.nombre }} · RUC {{ t.ruc }}{% if not t.activo %} (inactiva){% endif %}</option>
+        {% endfor %}
+      </select>
+      <span id="ayuda-tienda" class="mt-1 block font-normal text-gray-500">Elige una tienda para ver solo sus operaciones.</span>
+    </label>
+    <label class="text-xs font-semibold text-gray-600 sm:col-span-2">Buscar (correo o descripción)
+      <input type="text" name="q" value="{{ request.GET.q }}" placeholder="Ej.: juan@tienda.com o Venta #12" aria-describedby="ayuda-q"
+             class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900">
+      <span id="ayuda-q" class="mt-1 block font-normal text-gray-500">Escribe una parte del correo del usuario o de la descripción.</span>
+    </label>
+    <label class="text-xs font-semibold text-gray-600">Acción
+      <select name="accion" aria-describedby="ayuda-accion" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900">
+        <option value="">Todas</option>
+        {% for valor, texto in acciones %}
+          <option value="{{ valor }}" {% if request.GET.accion == valor %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+      </select>
+      <span id="ayuda-accion" class="mt-1 block font-normal text-gray-500">Qué se hizo: iniciar sesión, registrar, modificar…</span>
+    </label>
+    <label class="text-xs font-semibold text-gray-600">Entidad
+      <select name="entidad" aria-describedby="ayuda-entidad" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900">
+        <option value="">Todas</option>
+        {% for e in entidades %}
+          <option value="{{ e }}" {% if request.GET.entidad == e %}selected{% endif %}>{{ e }}</option>
+        {% endfor %}
+      </select>
+      <span id="ayuda-entidad" class="mt-1 block font-normal text-gray-500">Sobre qué se hizo: cliente, venta, pago…</span>
+    </label>
+    <label class="text-xs font-semibold text-gray-600">Desde
+      <input type="date" name="desde" value="{{ request.GET.desde }}" aria-describedby="ayuda-desde" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900">
+      <span id="ayuda-desde" class="mt-1 block font-normal text-gray-500">Primer día que quieres ver.</span>
+    </label>
+    <label class="text-xs font-semibold text-gray-600">Hasta
+      <input type="date" name="hasta" value="{{ request.GET.hasta }}" aria-describedby="ayuda-hasta" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900">
+      <span id="ayuda-hasta" class="mt-1 block font-normal text-gray-500">Último día que quieres ver.</span>
+    </label>
+    <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
+      <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">Filtrar</button>
+      <a href="{% url 'core:bitacora' %}" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Limpiar</a>
+    </div>
+  </form>
+
+  <div class="mt-6 overflow-x-auto rounded-xl border border-gray-200 bg-white">
+    <table class="min-w-full divide-y divide-gray-200 text-sm">
+      <thead class="bg-gray-50 text-left text-xs font-bold uppercase tracking-wide text-gray-500">
+        <tr>
+          <th class="px-4 py-3">Fecha y hora</th>
+          <th class="px-4 py-3">Usuario</th>
+          <th class="px-4 py-3">Tienda</th>
+          <th class="px-4 py-3">Acción</th>
+          <th class="px-4 py-3">Entidad</th>
+          <th class="px-4 py-3">Descripción</th>
+          <th class="px-4 py-3">IP</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 text-gray-800">
+        {% for r in registros %}
+        <tr>
+          <td class="whitespace-nowrap px-4 py-3">{{ r.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+          <td class="px-4 py-3">{{ r.usuario_email|default:"—" }}</td>
+          <td class="px-4 py-3">{{ r.tienda.nombre|default:"—" }}</td>
+          <td class="whitespace-nowrap px-4 py-3">
+            <span class="rounded-full px-2 py-1 text-xs font-bold
+              {% if r.accion == 'LOGIN' or r.accion == 'LOGOUT' %}bg-blue-100 text-blue-800
+              {% elif r.accion == 'LOGIN_FALLIDO' %}bg-red-100 text-red-800
+              {% elif r.accion == 'CREAR' %}bg-green-100 text-green-800
+              {% elif r.accion == 'EDITAR' %}bg-amber-100 text-amber-800
+              {% else %}bg-gray-200 text-gray-800{% endif %}">{{ r.get_accion_display }}</span>
+          </td>
+          <td class="px-4 py-3">{{ r.entidad|default:"—" }}{% if r.objeto_id %} <span class="text-gray-400">#{{ r.objeto_id }}</span>{% endif %}</td>
+          <td class="px-4 py-3">{{ r.descripcion }}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-gray-500">{{ r.ip|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">No hay operaciones que coincidan con los filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+  <div class="mt-4 flex items-center justify-between text-sm">
+    {% if page_obj.has_previous %}
+      <a href="?{{ filtros }}{% if filtros %}&{% endif %}page={{ page_obj.previous_page_number }}" class="rounded-lg border border-gray-300 px-3 py-2 font-semibold text-gray-700 hover:bg-gray-50">← Anterior</a>
+    {% else %}<span></span>{% endif %}
+    <span class="text-gray-600">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a href="?{{ filtros }}{% if filtros %}&{% endif %}page={{ page_obj.next_page_number }}" class="rounded-lg border border-gray-300 px-3 py-2 font-semibold text-gray-700 hover:bg-gray-50">Siguiente →</a>
+    {% else %}<span></span>{% endif %}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
