@@ -186,7 +186,7 @@
             </div>
 
             <h1>Bienvenido de nuevo</h1>
-            <p class="acceso-sub">Ingresa con la cuenta que te dio tu administrador.</p>
+            <p class="acceso-sub">Ingresa con tu correo y tu contraseña.</p>
 
             {% if messages %}
                 {% for message in messages %}
@@ -202,8 +202,9 @@
                     <div class="campo">
                         <input type="email" id="email" name="email" required autocomplete="username" autofocus
                                maxlength="254" value="{{ email_previo|default:'' }}"
-                               aria-describedby="error-email">
+                               aria-describedby="ayuda-email error-email">
                     </div>
+                    <p id="ayuda-email" style="margin:6px 0 0; font-size:.8rem; line-height:1.4; color:#475569;">El correo con el que te registraste o te registraron.</p>
                     <div class="error-campo" id="error-email"></div>
                 </div>
 
@@ -211,25 +212,29 @@
                     <label class="etiqueta" for="password">Contraseña</label>
                     <div class="campo">
                         <input type="password" id="password" name="password" required autocomplete="current-password"
-                               maxlength="128" class="con-ojo" aria-describedby="error-password">
+                               maxlength="128" class="con-ojo" aria-describedby="ayuda-password error-password">
                         <button type="button" class="ojo" id="toggle-password" aria-label="Mostrar contraseña">
                             <svg id="icono-ver" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12C3.5 10.2 7 6 12 6s8.5 4.2 9.5 6c-1 1.8-4.5 6-9.5 6s-8.5-4.2-9.5-6z"/><circle cx="12" cy="12" r="3"/></svg>
                             <svg id="icono-ocultar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"/><path d="M10.6 6.1A10.6 10.6 0 0112 6c5 0 8.5 4.2 9.5 6-.4.8-1.3 2.1-2.6 3.3M6.6 6.7C4.5 8.1 3.1 10.2 2.5 12c1 1.8 4.5 6 9.5 6 1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 004.2 4.2"/></svg>
                         </button>
                     </div>
+                    <p id="ayuda-password" style="margin:6px 0 0; font-size:.8rem; line-height:1.4; color:#475569;">Distingue mayúsculas y minúsculas. Toca el ojo para verla.</p>
                     <div class="error-campo" id="error-password"></div>
                     <div class="aviso-mayus" id="aviso-mayus" hidden>Las mayúsculas están activadas.</div>
                 </div>
 
                 <label class="recordar">
-                    <input type="checkbox" name="recordar" value="1" checked>
+                    <input type="checkbox" name="recordar" value="1" checked aria-describedby="ayuda-recordar">
                     Mantener la sesión en este equipo
                 </label>
+
+                <p id="ayuda-recordar" style="margin:6px 0 0; font-size:.8rem; line-height:1.4; color:#475569;">Desmárcala si otras personas usan este equipo: tu sesión terminará al cerrar el navegador.</p>
 
                 <button type="submit" class="boton" id="login-button">Iniciar sesión</button>
             </form>
 
-            <p class="ayuda">¿No puedes entrar? Pide a tu administrador que restablezca tu acceso.</p>
+            <p class="ayuda">¿Quieres crédito en una tienda? <a href="{% url 'registro' %}" style="color:#1d4ed8; font-weight:600; text-decoration:underline;">Inscríbete como cliente</a></p>
+            <p class="ayuda">¿No puedes entrar? Pide a tu administrador que restablezca tu acceso. <a href="{% url 'ayuda' %}" style="color:#1d4ed8; font-weight:600; text-decoration:underline;">Ver ayuda</a></p>
         </div>
     </main>
 </div>

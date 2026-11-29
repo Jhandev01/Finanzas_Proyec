@@ -57,6 +57,7 @@ class Usuario(AbstractUser):
     Custom User model extending AbstractUser with role and tienda relationship
     """
     ROLE_CHOICES = [
+        ('ADMIN_SISTEMA', 'Administrador del sistema'),
         ('ADMINISTRADOR', 'Administrador'),
         ('GERENTE', 'Gerente'),
         ('VENDEDOR', 'Vendedor'),
@@ -64,7 +65,7 @@ class Usuario(AbstractUser):
         ('CLIENTE', 'Cliente'),
     ]
 
-    # Remove username field since we'll use email or Firebase UID
+    # Sin campo username: el usuario se identifica con su correo
     username = None
 
     # Use email as the unique identifier
@@ -93,13 +94,9 @@ class Usuario(AbstractUser):
         related_name='usuarios',
         verbose_name="Tienda"
     )
-    # Firebase UID for linking with Firebase Authentication
-    firebase_uid = models.CharField(
-        max_length=128,
-        unique=True,
-        null=True,
-        blank=True,
-        verbose_name="Firebase UID"
+    debe_cambiar_clave = models.BooleanField(
+        default=False, verbose_name="Debe cambiar su contraseña",
+        help_text="Se activa al recibir una contraseña temporal",
     )
     # Tracking fields
     fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
@@ -131,4 +128,49 @@ class Usuario(AbstractUser):
     @property
     def nombre_completo(self):
         return f"{self.first_name} {self.last_name}".strip()
+
+
+class RegistroOperacion(models.Model):
+    """
+    Bitácora de auditoría: guarda cada operación realizada en el sistema
+    (inicios y cierres de sesión, intentos fallidos, altas, ediciones, bajas,
+    ventas, pagos y procesos automáticos como el corte de mora).
+    Se llena sola mediante señales (ver core/auditoria.py); las vistas no la escriben a mano.
+    """
+    ACCION_CHOICES = [
+        ("LOGIN", "Inicio de sesión"),
+        ("LOGIN_FALLIDO", "Acceso fallido"),
+        ("LOGOUT", "Cierre de sesión"),
+        ("CREAR", "Registro"),
+        ("EDITAR", "Modificación"),
+        ("BAJA", "Baja lógica"),
+        ("ELIMINAR", "Eliminación"),
+        ("CLAVE", "Contraseña"),
+    ]
+
+    fecha_hora = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="Fecha y hora")
+    usuario = models.ForeignKey(
+        "core.Usuario", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="operaciones", verbose_name="Usuario",
+    )
+    # El correo se guarda aparte para conservarlo aunque el usuario se elimine
+    # y para anotar el correo escrito en un intento de acceso fallido.
+    usuario_email = models.CharField(max_length=254, blank=True, verbose_name="Correo")
+    tienda = models.ForeignKey(
+        Tienda, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="operaciones", verbose_name="Tienda",
+    )
+    accion = models.CharField(max_length=15, choices=ACCION_CHOICES, db_index=True, verbose_name="Acción")
+    entidad = models.CharField(max_length=40, blank=True, verbose_name="Entidad")
+    objeto_id = models.CharField(max_length=40, blank=True, verbose_name="ID del registro")
+    descripcion = models.CharField(max_length=255, verbose_name="Descripción")
+    ip = models.GenericIPAddressField(null=True, blank=True, verbose_name="Dirección IP")
+
+    class Meta:
+        verbose_name = "Registro de operación"
+        verbose_name_plural = "Bitácora de operaciones"
+        ordering = ["-fecha_hora", "-id"]
+
+    def __str__(self):
+        return f"{self.get_accion_display()} · {self.descripcion}"
 

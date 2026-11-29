@@ -1,0 +1,63 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Mi solicitud{% endblock %}
+
+{% block extra_css %}
+<style>.campo-error input { border-color: #ef4444; }</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-4">
+  {% for message in messages %}
+    <div role="alert" class="rounded-lg px-4 py-3 text-sm {% if message.tags == 'success' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">{{ message }}</div>
+  {% endfor %}
+
+  <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+    <p class="text-sm text-gray-500">{{ solicitud.tienda.nombre }} · enviada el {{ solicitud.fecha_creacion|date:"d/m/Y" }}</p>
+
+    {% if solicitud.estado == 'PENDIENTE' %}
+      <h1 class="mt-1 text-2xl font-bold text-gray-900">Tu solicitud está en revisión</h1>
+      <p class="mt-2 text-gray-700">La tienda comprobará tus datos. Si la aprueba, aquí verás el límite, las tasas y las fechas que te propone. Todavía no tienes crédito.</p>
+
+    {% elif solicitud.estado == 'RECHAZADA' %}
+      <h1 class="mt-1 text-2xl font-bold text-gray-900">La tienda rechazó tu solicitud</h1>
+      <p class="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"><strong>Motivo:</strong> {{ solicitud.motivo_rechazo }}</p>
+      <p class="mt-4 text-sm text-gray-700">Si hay algo que corregir, cambia tus datos y vuelve a enviarla.</p>
+      <form method="post" class="mt-4 space-y-4">
+        {% csrf_token %}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "sales_finances/_campo.html" with campo=form.nombres %}
+          {% include "sales_finances/_campo.html" with campo=form.apellidos %}
+          {% include "sales_finances/_campo.html" with campo=form.documento %}
+          {% include "sales_finances/_campo.html" with campo=form.telefono %}
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700">Volver a enviar</button>
+      </form>
+
+    {% elif solicitud.estado == 'NO_ACEPTADA' %}
+      <h1 class="mt-1 text-2xl font-bold text-gray-900">No aceptaste las condiciones</h1>
+      <p class="mt-2 text-gray-700">Tu crédito no está activo. La tienda ya puede ver tu respuesta y enviarte otra propuesta, que aparecerá aquí.</p>
+
+    {% elif solicitud.estado == 'POR_ACEPTAR' %}
+      <h1 class="mt-1 text-2xl font-bold text-gray-900">La tienda te propone estas condiciones</h1>
+      <p class="mt-2 text-sm text-gray-700">Léelas con calma. Tu crédito se activará solo si las aceptas.</p>
+
+      <dl class="mt-5 divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-2"><dt class="text-gray-600">Límite de crédito<br><span class="text-xs text-gray-500">Lo máximo que puedes deber a la vez.</span></dt><dd class="font-semibold text-gray-900">{{ solicitud.moneda }} {{ solicitud.limite_credito|floatformat:2 }}</dd></div>
+        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-2"><dt class="text-gray-600">Máximo de cuotas</dt><dd class="font-semibold text-gray-900">{{ solicitud.max_meses_credito }} mes{{ solicitud.max_meses_credito|pluralize:"es" }}</dd></div>
+        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-2"><dt class="text-gray-600">Tasa de interés<br><span class="text-xs text-gray-500">Se cobra por comprar al crédito.</span></dt><dd class="font-semibold text-gray-900">{{ solicitud.tasa_interes_legible }}</dd></div>
+        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-2"><dt class="text-gray-600">Tasa moratoria<br><span class="text-xs text-gray-500">Se cobra por cada día de atraso, sobre el pago vencido.</span></dt><dd class="font-semibold text-gray-900">{{ solicitud.tasa_moratoria_legible }}</dd></div>
+        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-2"><dt class="text-gray-600">Corte de cada mes<br><span class="text-xs text-gray-500">Desde esa hora, tus compras pasan al ciclo siguiente.</span></dt><dd class="font-semibold text-gray-900">Día {{ solicitud.dia_corte }} a las {{ solicitud.hora_corte|time:"H:i" }}</dd></div>
+        <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-2"><dt class="text-gray-600">Fecha de pago<br><span class="text-xs text-gray-500">Es la primera que llega después del corte. No se aceptan pagos parciales.</span></dt><dd class="font-semibold text-gray-900">Día {{ solicitud.dia_pago }} de cada mes</dd></div>
+      </dl>
+
+      <form method="post" action="{% url 'sales_finances:responder_condiciones' %}" class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ solicitud.version }}">
+        <button type="submit" name="accion" value="aceptar" class="rounded-lg bg-green-700 py-3 text-sm font-bold text-white hover:bg-green-800">Acepto las condiciones</button>
+        <button type="submit" name="accion" value="no_aceptar" class="rounded-lg border border-gray-300 bg-white py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50">No acepto</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

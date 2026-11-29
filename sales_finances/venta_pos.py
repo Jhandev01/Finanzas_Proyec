@@ -35,6 +35,7 @@ from .panel_cliente import (
     condiciones_de_venta,
 )
 from .permissions import staff_requerido
+from .services import actualizar_moras
 from .utils_finance import (
     calcular_cronograma_frances,
     calcular_interes_compensatorio,
@@ -159,6 +160,7 @@ def registrar_venta(request):
     hoy = timezone.localdate()
     clientes = []
     for c in Cliente.objects.filter(tienda=tienda, activo=True).order_by("nombres", "apellidos"):
+        actualizar_moras(c, hoy)
         obligaciones = _obligaciones_pendientes(c)
         vencidas = [o for o in obligaciones if o["fecha"] < hoy]
         mora = _mora_pendiente(c)
@@ -215,11 +217,12 @@ def cotizar_venta(request):
         return JsonResponse({"ok": False, "mensaje": error})
 
     cliente, total, cuotas = datos["cliente"], datos["total"], datos["cuotas"]
-    hoy = timezone.localdate()
+    ahora = timezone.localtime()
+    hoy = ahora.date()
     tasa, tipo_tasa = cliente.tasa_interes, cliente.tipo_tasa_interes
 
     if datos["tipo_pago"] == "FIN_MES":
-        fecha_corte, dias_gracia, vencimiento = condiciones_de_venta(cliente, hoy, "FIN_MES")
+        fecha_corte, dias_gracia, vencimiento = condiciones_de_venta(cliente, ahora, "FIN_MES")
         interes = calcular_interes_compensatorio(
             total, tasa, tipo_tasa, max((vencimiento - hoy).days, 0), cliente.capitalizacion
         )
@@ -231,7 +234,7 @@ def cotizar_venta(request):
         interes_total = interes
         capital_financiado = total
     else:
-        fecha_corte, dias_gracia, vencimiento = condiciones_de_venta(cliente, hoy, "CUOTAS")
+        fecha_corte, dias_gracia, vencimiento = condiciones_de_venta(cliente, ahora, "CUOTAS")
         resultado = calcular_cronograma_frances(
             monto_capital=total, tasa=tasa, tipo_tasa=tipo_tasa,
             num_cuotas=cuotas, dias_gracia=dias_gracia, capitalizacion=cliente.capitalizacion,

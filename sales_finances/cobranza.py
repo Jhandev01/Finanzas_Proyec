@@ -87,15 +87,12 @@ def lista_estados_cuenta(request):
     hoy = timezone.localdate()
 
     if request.method == "POST" and request.POST.get("accion") == "generar_corte":
-        resultado = generar_corte(tienda=tienda, fecha_corte=hoy)
-        messages.success(
-            request,
-            f"Corte generado al {_fecha_larga(hoy)}: "
-            f"{resultado.get('estados_cuenta_generados', 0)} estado(s) de cuenta, "
-            f"{resultado.get('moras_creadas', 0)} mora(s) nueva(s) y "
-            f"{resultado.get('moras_actualizadas', 0)} actualizada(s).",
-        )
+        generar_corte(tienda=tienda)
+        messages.success(request, "Los listados y la mora están al día.")
         return redirect("estado_cuenta_list")
+
+    # Al abrir la pantalla se generan los listados cuyo corte ya pasó y se actualiza la mora.
+    generar_corte(tienda=tienda)
 
     clientes = Cliente.objects.filter(tienda=tienda, activo=True).order_by("apellidos", "nombres")
     filas = [_resumen_cliente(c, hoy) for c in clientes]

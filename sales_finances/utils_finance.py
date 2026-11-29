@@ -250,6 +250,16 @@ def _fecha_en_mes(anio, mes, dia):
     return date(anio, mes, dia)
 
 
+def anterior_fecha_con_dia(hasta, dia):
+    """Devuelve la última fecha que cae en "dia", sin pasarse de "hasta" (inclusive)."""
+    candidato = _fecha_en_mes(hasta.year, hasta.month, dia)
+    if candidato <= hasta:
+        return candidato
+    if hasta.month == 1:
+        return _fecha_en_mes(hasta.year - 1, 12, dia)
+    return _fecha_en_mes(hasta.year, hasta.month - 1, dia)
+
+
 def proxima_fecha_con_dia(desde, dia):
     """
     Devuelve la próxima fecha (en el mismo mes o en el siguiente) que cae en "dia".

@@ -1,0 +1,34 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Restablecer contraseña{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+    {% if clave_temporal %}
+      <h1 class="text-2xl font-bold text-gray-900">Contraseña restablecida</h1>
+      <p class="mt-2 text-sm text-gray-700">Entrégasela en privado a <strong>{{ objetivo.nombre_completo|default:objetivo.email }}</strong>. Deberá cambiarla al ingresar.</p>
+      <dl class="mt-5 space-y-3 rounded-lg bg-gray-50 px-4 py-4 text-sm">
+        <div><dt class="text-gray-500">Correo</dt><dd class="break-all font-semibold text-gray-900">{{ objetivo.email }}</dd></div>
+        <div><dt class="text-gray-500">Contraseña temporal</dt><dd class="select-all font-mono text-lg font-bold text-gray-900">{{ clave_temporal }}</dd></div>
+      </dl>
+      <p class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Anótala ahora: no se volverá a mostrar.</strong> Sus sesiones abiertas se cerraron y la contraseña anterior ya no funciona.</p>
+      {% if objetivo.tienda and not objetivo.tienda.activo %}<p class="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">Su tienda está dada de baja: no podrá ingresar hasta que vuelva a estar activa.</p>{% endif %}
+      <a href="{{ volver }}" class="mt-6 inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Listo, ya la anoté</a>
+    {% else %}
+      <h1 class="text-2xl font-bold text-gray-900">Restablecer contraseña</h1>
+      <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <div><dt class="text-gray-500">Persona</dt><dd class="font-semibold text-gray-900">{{ objetivo.nombre_completo|default:"Sin nombre" }}</dd></div>
+        <div><dt class="text-gray-500">Rol</dt><dd class="font-semibold text-gray-900">{{ objetivo.get_rol_display }}</dd></div>
+        <div class="sm:col-span-2"><dt class="text-gray-500">Correo</dt><dd class="break-all font-semibold text-gray-900">{{ objetivo.email }}</dd></div>
+      </dl>
+      <p class="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Antes de continuar, comprueba su identidad.</strong> Se creará una contraseña temporal, la actual dejará de funcionar y se cerrarán sus sesiones. Esta acción quedará en la bitácora.</p>
+      <form method="post" class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {% csrf_token %}
+        <button type="submit" class="rounded-lg bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700">Crear contraseña temporal</button>
+        <a href="{{ volver }}" class="rounded-lg border border-gray-300 bg-white py-3 text-center text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancelar</a>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -3,11 +3,15 @@ import re
 from decimal import Decimal
 
 from django import forms
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.utils import translation
 
 from core.forms_base import MensajesEnEspanolMixin
+from core.models import Tienda, Usuario
 from core.validators import limpiar_email, solo_digitos, validar_celular, validar_dni, validar_nombre_persona
 
-from .models import Cliente
+from .models import CAMPOS_CONDICIONES, Cliente, SolicitudCredito
 
 # Clases Tailwind comunes a todos los campos (mismo estilo que el formulario de productos).
 CLASES_CAMPO = (
@@ -87,7 +91,7 @@ class _ClienteBaseForm(MensajesEnEspanolMixin, forms.ModelForm):
             "dia_corte": "Día del mes (1 a 31) en que se cierra el ciclo: las compras hechas hasta ese día "
                          "entran en el estado de cuenta de ese mes. Si el mes no tiene ese día, se usa el último.",
             "hora_corte": "Hora del día de corte en que se cierra el ciclo (ej.: 23:59). Una compra hecha "
-                          "después de esa hora entra al ciclo siguiente.",
+                          "desde esa hora entra al ciclo siguiente.",
             "dia_pago": "Día del mes (1 a 31) límite para pagar. Pasada esa fecha, lo no pagado empieza a "
                         "generar mora.",
             "activo": "Un cliente inactivo no aparece en la lista ni al registrar ventas (baja lógica: no se borra).",
@@ -117,10 +121,11 @@ class _ClienteBaseForm(MensajesEnEspanolMixin, forms.ModelForm):
             for nombre in ("tasa_interes", "tasa_moratoria"):
                 valor = getattr(self.instance, nombre)
                 self.initial[nombre] = format((Decimal(valor) * 100).normalize(), "f")
-        self.fields["documento"].required = True
-        # Django pone maxlength=30 (el del modelo) y pisa el del widget: se fuerza el correcto.
-        self.fields["documento"].widget.attrs["maxlength"] = "8"
-        self.fields["telefono"].widget.attrs["maxlength"] = "9"
+        if "documento" in self.fields:      # el formulario de condiciones no incluye los datos personales
+            self.fields["documento"].required = True
+            # Django pone maxlength=30 (el del modelo) y pisa el del widget: se fuerza el correcto.
+            self.fields["documento"].widget.attrs["maxlength"] = "8"
+            self.fields["telefono"].widget.attrs["maxlength"] = "9"
         self.fields["hora_corte"].input_formats = ["%H:%M", "%H:%M:%S"]
         for nombre, campo in self.fields.items():
             if isinstance(campo.widget, forms.CheckboxInput):
@@ -204,7 +209,6 @@ class ClienteForm(_ClienteBaseForm):
     )
 
     def clean_email(self):
-        from core.models import Usuario
         email = limpiar_email(self.cleaned_data["email"])
         if Usuario.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("Ya existe una cuenta con este correo electrónico.")
@@ -213,3 +217,131 @@ class ClienteForm(_ClienteBaseForm):
 
 class ClienteUpdateForm(_ClienteBaseForm):
     """Editar cliente: sin correo (la cuenta de acceso ya existe)."""
+
+
+# ---------------------------------------------------------------------------
+# Inscripción de clientes (ver inscripcion.py)
+# ---------------------------------------------------------------------------
+
+class DatosSolicitudForm(MensajesEnEspanolMixin, forms.ModelForm):
+    """Datos personales de quien se inscribe. También sirve para corregir una solicitud rechazada."""
+
+    class Meta:
+        model = SolicitudCredito
+        fields = ["nombres", "apellidos", "documento", "telefono"]
+        labels = {"documento": "Documento (DNI)", "telefono": "Celular"}
+        help_texts = {
+            "nombres": "Tus nombres, tal como figuran en tu DNI.",
+            "apellidos": "Tus apellidos, tal como figuran en tu DNI.",
+            "documento": "Los 8 dígitos de tu DNI. La tienda lo comprobará antes de darte crédito.",
+            "telefono": "Celular de 9 dígitos que empiece con 9, para que la tienda pueda contactarte.",
+        }
+        widgets = {
+            "nombres": forms.TextInput(attrs={"placeholder": "Ej.: María", "autocomplete": "given-name"}),
+            "apellidos": forms.TextInput(attrs={"placeholder": "Ej.: Torres Huamán", "autocomplete": "family-name"}),
+            "documento": forms.TextInput(attrs={
+                "placeholder": "Ej.: 45871236", "inputmode": "numeric", "oninput": SOLO_DIGITOS}),
+            "telefono": forms.TextInput(attrs={
+                "placeholder": "Ej.: 945123678", "inputmode": "numeric", "oninput": SOLO_DIGITOS,
+                "autocomplete": "tel-national"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["documento"].widget.attrs["maxlength"] = "8"
+        self.fields["telefono"].widget.attrs["maxlength"] = "9"
+        for campo in self.fields.values():
+            if not isinstance(campo.widget, forms.CheckboxInput):
+                campo.widget.attrs["class"] = CLASES_CAMPO
+
+    def clean_nombres(self):
+        return " ".join(self.cleaned_data["nombres"].split())
+
+    def clean_apellidos(self):
+        return " ".join(self.cleaned_data["apellidos"].split())
+
+    def clean_documento(self):
+        return solo_digitos(self.cleaned_data["documento"])
+
+    def clean_telefono(self):
+        return solo_digitos(self.cleaned_data["telefono"])
+
+
+class RegistroForm(DatosSolicitudForm):
+    """Inscripción: crea una cuenta de CLIENTE y su solicitud. No pide ni acepta rol o condiciones."""
+
+    email = forms.EmailField(
+        label="Correo electrónico", max_length=254,
+        help_text="Será tu usuario para iniciar sesión. Cada correo sirve para una sola tienda.",
+        widget=forms.EmailInput(attrs={"placeholder": "tu@correo.com", "autocomplete": "username"}))
+    password1 = forms.CharField(
+        label="Contraseña", strip=False, max_length=128,
+        help_text="Mínimo 8 caracteres. No uses solo números, tu nombre ni una contraseña común.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    password2 = forms.CharField(
+        label="Repite la contraseña", strip=False, max_length=128,
+        help_text="Escribe la misma contraseña para confirmarla.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    acepta_datos = forms.BooleanField(
+        label="Autorizo el uso de mis datos personales",
+        help_text="La tienda que elegí y CrediLocal usarán mis datos para evaluar mi solicitud y, si acepto las "
+                  "condiciones, administrar mi crédito (Ley N.° 29733, Ley de Protección de Datos Personales).")
+
+    class Meta(DatosSolicitudForm.Meta):
+        fields = ["tienda", *DatosSolicitudForm.Meta.fields]
+        labels = {**DatosSolicitudForm.Meta.labels, "tienda": "Tienda"}
+        help_texts = {
+            **DatosSolicitudForm.Meta.help_texts,
+            "tienda": "La tienda donde quieres comprar al crédito. Ella revisará tu solicitud.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tienda"].queryset = Tienda.objects.filter(activo=True)
+        self.fields["tienda"].empty_label = "Elige una tienda"
+        self.fields["acepta_datos"].error_messages["required"] = "Debes autorizar el uso de tus datos para inscribirte."
+
+    def clean_email(self):
+        email = limpiar_email(self.cleaned_data["email"])
+        if Usuario.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Ya existe una cuenta con este correo electrónico.")
+        return email
+
+    def clean(self):
+        datos = super().clean()
+        clave = datos.get("password1")
+        if clave:
+            persona = Usuario(email=datos.get("email", ""), first_name=datos.get("nombres", ""),
+                              last_name=datos.get("apellidos", ""))
+            try:
+                with translation.override("es"):
+                    validate_password(clave, persona)
+            except ValidationError as error:
+                with translation.override("es"):
+                    self.add_error("password1", [str(m) for m in error.messages])
+        if clave and datos.get("password2") and clave != datos["password2"]:
+            self.add_error("password2", "Las contraseñas no coinciden.")
+        return datos
+
+
+class CondicionesForm(_ClienteBaseForm):
+    """Condiciones que fija la tienda: las mismas reglas que al registrar un cliente en persona."""
+
+    class Meta(_ClienteBaseForm.Meta):
+        fields = CAMPOS_CONDICIONES
+
+    def __init__(self, *args, solicitud, **kwargs):
+        if solicitud.version:      # ya tenía una propuesta: se muestra para poder cambiarla
+            condiciones = solicitud.condiciones()
+            for campo in ("tasa_interes", "tasa_moratoria"):
+                condiciones[campo] = format((condiciones[campo] * 100).normalize(), "f")
+            kwargs["initial"] = condiciones
+        super().__init__(*args, **kwargs)
+
+
+class RechazoForm(MensajesEnEspanolMixin, forms.Form):
+    motivo = forms.CharField(
+        label="Motivo del rechazo", min_length=5, max_length=255,
+        help_text="El cliente leerá este motivo. Explícale qué debe corregir (de 5 a 255 caracteres).",
+        widget=forms.Textarea(attrs={
+            "rows": 2, "class": CLASES_CAMPO, "placeholder": "Ej.: El DNI no coincide con tus nombres."}))

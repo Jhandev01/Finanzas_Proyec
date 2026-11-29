@@ -1,0 +1,55 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Solicitudes de crédito{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-6">
+  <div>
+    <a href="{% url 'sales_finances:cliente_list' %}" class="text-sm text-blue-600">← Clientes</a>
+    <h1 class="mt-1 text-2xl font-bold text-gray-900">Solicitudes de crédito</h1>
+    <p class="text-sm text-gray-600">Personas que se inscribieron en {{ user.tienda.nombre }}. No tienen crédito hasta que fijes las condiciones y las acepten.</p>
+  </div>
+
+  {% for message in messages %}
+    <div role="alert" class="rounded-lg px-4 py-3 text-sm {% if message.tags == 'success' %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">{{ message }}</div>
+  {% endfor %}
+
+  <section class="rounded-2xl border border-gray-100 bg-white shadow-sm">
+    <h2 class="border-b border-gray-100 px-5 py-4 text-base font-bold text-gray-900">Por revisar ({{ por_revisar|length }})</h2>
+    <ul class="divide-y divide-gray-100">
+      {% for s in por_revisar %}
+        <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div>
+            <p class="font-semibold text-gray-900">{{ s }}</p>
+            <p class="text-sm text-gray-600">DNI {{ s.documento }} · enviada el {{ s.fecha_creacion|date:"d/m/Y H:i" }}</p>
+            {% if s.estado == 'NO_ACEPTADA' %}<p class="text-sm font-medium text-amber-700">No aceptó las condiciones. Puedes proponer otras.</p>{% endif %}
+          </div>
+          <a href="{% url 'sales_finances:solicitud_detalle' s.pk %}" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700">Revisar</a>
+        </li>
+      {% empty %}
+        <li class="px-5 py-8 text-center text-sm text-gray-500">No hay solicitudes por revisar.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% if demas %}
+  <section class="rounded-2xl border border-gray-100 bg-white shadow-sm">
+    <h2 class="border-b border-gray-100 px-5 py-4 text-base font-bold text-gray-900">Las demás</h2>
+    <ul class="divide-y divide-gray-100">
+      {% for s in demas %}
+        <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div>
+            <p class="font-semibold text-gray-900">{{ s }}</p>
+            <p class="text-sm text-gray-600">DNI {{ s.documento }} · enviada el {{ s.fecha_creacion|date:"d/m/Y" }}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="rounded-full px-3 py-1 text-xs font-semibold {% if s.estado == 'ACEPTADA' %}bg-green-100 text-green-800{% elif s.estado == 'RECHAZADA' %}bg-red-100 text-red-800{% else %}bg-blue-100 text-blue-800{% endif %}">{{ s.get_estado_display }}</span>
+            <a href="{% url 'sales_finances:solicitud_detalle' s.pk %}" class="text-sm font-semibold text-blue-600">Ver</a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

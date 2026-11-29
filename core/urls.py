@@ -13,4 +13,6 @@ urlpatterns = [
     path('tienda/<int:pk>/editar/', views.TiendaUpdateView.as_view(), name='tienda_update'),
     path('tienda/<int:pk>/eliminar/', views.TiendaDeleteView.as_view(), name='tienda_delete'),
     path('tienda/credenciales-generadas/', views.tienda_credenciales_generadas, name='tienda_credenciales_generadas'),
+    # Bitácora de operaciones (auditoría)
+    path('bitacora/', views.BitacoraView.as_view(), name='bitacora'),
 ]

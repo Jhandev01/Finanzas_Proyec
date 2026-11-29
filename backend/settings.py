@@ -53,6 +53,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Solo /admin/ se muestra en español; no cambia el formato de los montos.
+    'core.idioma.AdminEnEspanolMiddleware',
+    # Bitácora: recuerda el usuario y la IP de cada petición para registrar sus operaciones.
+    'core.auditoria.AuditoriaMiddleware',
+    # Quien tiene una contraseña temporal debe cambiarla antes de usar el sistema.
+    'core.claves.CambioDeClaveMiddleware',
 ]
 
 ROOT_URLCONF = 'backend.urls'
@@ -60,13 +66,14 @@ ROOT_URLCONF = 'backend.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'backend' / 'templates'],   # encabezado y colores de /admin/
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'sales_finances.context_processors.solicitudes',
             ],
         },
     },
@@ -136,21 +143,14 @@ MAILERS = {
     },
 }
 
-# Firebase Configuration
-# https://firebase.google.com/docs/admin/setup
-FIREBASE_SERVICE_ACCOUNT_PATH = os.path.join(BASE_DIR, 'firebase-service-account.json')
-
-# Only initialize Firebase if the service account exists
-if os.path.exists(FIREBASE_SERVICE_ACCOUNT_PATH):
-    import firebase_admin
-    from firebase_admin import credentials
-
-    if not firebase_admin._apps:
-        cred = credentials.Certificate(FIREBASE_SERVICE_ACCOUNT_PATH)
-        firebase_admin.initialize_app(cred)
-
-# Authentication backends
-# Only Django's default backend is used after removing Firebase
+# Autenticación nativa de Django (correo + contraseña cifrada con PBKDF2).
+# Además, bloquea a los usuarios de una tienda dada de baja (ver core/backends.py).
 AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',
+    'core.backends.TiendaActivaBackend',
 ]
+LOGIN_URL = 'login'
+
+# Ayuda y asistencia técnica: contacto que se muestra en /ayuda/.
+# Dejar vacío para no mostrar correo; completar con el correo de soporte del equipo.
+SOPORTE_EMAIL = ''
+SOPORTE_HORARIO = 'lunes a viernes, de 9:00 a 18:00'

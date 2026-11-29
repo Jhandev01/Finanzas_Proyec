@@ -4,7 +4,8 @@
   {{ campo }}
   {% if campo.errors %}
     <p class="mt-1 text-xs font-medium text-red-600">{{ campo.errors.0 }}</p>
-  {% elif campo.help_text %}
-    <p class="mt-1 text-xs text-gray-500">{{ campo.help_text }}</p>
+  {% endif %}
+  {% if campo.help_text %}
+    <p id="{{ campo.id_for_label }}_helptext" class="mt-1 text-xs text-gray-500">{{ campo.help_text }}</p>
   {% endif %}
 </div>

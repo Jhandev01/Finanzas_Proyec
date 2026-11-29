@@ -12,10 +12,11 @@
 {% block content %}
 <div class="mx-auto max-w-3xl px-4 py-8"
      x-data="{
-       tipoInteres: 'EFECTIVA', corte: '', hora: '', pago: '',
+       tipoInteres: 'EFECTIVA', tipoMora: 'EFECTIVA', corte: '', hora: '', pago: '',
        leer() {
          const v = (n) => { const e = this.$root.querySelector('[name=' + n + ']'); return e ? e.value : ''; };
          this.tipoInteres = v('tipo_tasa_interes') || 'EFECTIVA';
+         this.tipoMora = v('tipo_tasa_moratoria') || 'EFECTIVA';
          this.corte = v('dia_corte'); this.hora = v('hora_corte'); this.pago = v('dia_pago');
        }
      }" x-init="leer()" @input="leer()" @change="leer()">
@@ -59,54 +60,12 @@
         {% endif %}
       </fieldset>
 
-      {# ---------- 2. Línea de crédito ---------- #}
-      <fieldset class="space-y-4">
-        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">2. Línea de crédito</legend>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {% include "sales_finances/_campo.html" with campo=form.moneda %}
-          {% include "sales_finances/_campo.html" with campo=form.limite_credito %}
-          {% include "sales_finances/_campo.html" with campo=form.max_meses_credito %}
-        </div>
-      </fieldset>
-
-      {# ---------- 3. Tasas ---------- #}
-      <fieldset class="space-y-4">
-        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">3. Tasas (todas son anuales)</legend>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {% include "sales_finances/_campo.html" with campo=form.tasa_interes %}
-          {% include "sales_finances/_campo.html" with campo=form.tipo_tasa_interes %}
-        </div>
-
-        <div x-show="tipoInteres === 'NOMINAL'" x-cloak class="rounded-lg border border-blue-200 bg-blue-50 p-4">
-          {% include "sales_finances/_campo.html" with campo=form.capitalizacion %}
-          <p class="mt-2 text-xs text-blue-800">Ejemplo: 12 % nominal con capitalización mensual equivale a una tasa efectiva anual de 12.68 %.</p>
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {% include "sales_finances/_campo.html" with campo=form.tasa_moratoria %}
-          {% include "sales_finances/_campo.html" with campo=form.tipo_tasa_moratoria %}
-        </div>
-      </fieldset>
-
-      {# ---------- 4. Fechas del ciclo ---------- #}
-      <fieldset class="space-y-4">
-        <legend class="mb-1 border-b border-gray-200 pb-2 text-base font-bold text-gray-900">4. Fechas del ciclo de crédito</legend>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {% include "sales_finances/_campo.html" with campo=form.dia_corte %}
-          {% include "sales_finances/_campo.html" with campo=form.hora_corte %}
-          {% include "sales_finances/_campo.html" with campo=form.dia_pago %}
-        </div>
-
-        <p x-show="corte && pago" x-cloak class="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-700">
-          <strong>Resumen:</strong> el ciclo se cierra el día <span x-text="corte"></span> a las <span x-text="hora || '23:59'"></span>
-          y el cliente debe pagar hasta el día <span x-text="pago"></span>.
-        </p>
-      </fieldset>
+      {% include "sales_finances/_condiciones.html" %}
 
       <div class="rounded-lg border border-gray-200 px-4 py-3">
         <label class="flex items-start gap-3 text-sm text-gray-700">
           {{ form.activo }}
-          <span><strong>{{ form.activo.label }}</strong><br><span class="text-xs text-gray-500">{{ form.activo.help_text }}</span></span>
+          <span><strong>{{ form.activo.label }}</strong><br><span id="{{ form.activo.id_for_label }}_helptext" class="text-xs text-gray-500">{{ form.activo.help_text }}</span></span>
         </label>
       </div>
 

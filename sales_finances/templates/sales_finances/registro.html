@@ -1,0 +1,66 @@
+{% extends "sales_finances/base.html" %}
+
+{% block title %}Inscripción de clientes{% endblock %}
+
+{% block extra_css %}
+<style>.campo-error input, .campo-error select { border-color: #ef4444; }</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl">
+  <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+    <h1 class="text-2xl font-bold text-gray-900">Inscríbete como cliente</h1>
+    <p class="mt-1 text-sm text-gray-600">Crea tu cuenta para pedir crédito en una tienda.</p>
+
+    <ol class="mt-5 grid grid-cols-1 gap-3 text-sm text-gray-700 sm:grid-cols-3">
+      <li class="rounded-lg bg-gray-50 px-4 py-3"><strong>1. Te inscribes.</strong> Todavía no tienes crédito.</li>
+      <li class="rounded-lg bg-gray-50 px-4 py-3"><strong>2. La tienda revisa</strong> y te propone un límite, tasas y fechas.</li>
+      <li class="rounded-lg bg-gray-50 px-4 py-3"><strong>3. Tú decides.</strong> Si aceptas, se activa tu crédito.</li>
+    </ol>
+
+    {% if not form.tienda.field.queryset.exists %}
+      <p class="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Por ahora no hay tiendas disponibles para inscribirse.</p>
+    {% else %}
+    <form method="post" class="mt-6 space-y-8">
+      {% csrf_token %}
+      {% if form.errors %}
+        <p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Revisa los campos marcados. Por seguridad, vuelve a escribir tu contraseña.</p>
+      {% endif %}
+
+      <fieldset class="space-y-4">
+        <legend class="mb-1 w-full border-b border-gray-200 pb-2 text-base font-bold text-gray-900">Tienda y datos personales</legend>
+        {% include "sales_finances/_campo.html" with campo=form.tienda %}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "sales_finances/_campo.html" with campo=form.nombres %}
+          {% include "sales_finances/_campo.html" with campo=form.apellidos %}
+          {% include "sales_finances/_campo.html" with campo=form.documento %}
+          {% include "sales_finances/_campo.html" with campo=form.telefono %}
+        </div>
+      </fieldset>
+
+      <fieldset class="space-y-4">
+        <legend class="mb-1 w-full border-b border-gray-200 pb-2 text-base font-bold text-gray-900">Tu acceso</legend>
+        {% include "sales_finances/_campo.html" with campo=form.email %}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {% include "sales_finances/_campo.html" with campo=form.password1 %}
+          {% include "sales_finances/_campo.html" with campo=form.password2 %}
+        </div>
+      </fieldset>
+
+      <div class="rounded-lg border px-4 py-3 {% if form.acepta_datos.errors %}border-red-400{% else %}border-gray-200{% endif %}">
+        <label class="flex items-start gap-3 text-sm text-gray-700">
+          {{ form.acepta_datos }}
+          <span><strong>{{ form.acepta_datos.label }}</strong><br>
+            <span id="{{ form.acepta_datos.id_for_label }}_helptext" class="text-xs text-gray-500">{{ form.acepta_datos.help_text }}</span></span>
+        </label>
+        {% if form.acepta_datos.errors %}<p class="mt-1 text-xs font-medium text-red-600">{{ form.acepta_datos.errors.0 }}</p>{% endif %}
+      </div>
+
+      <button type="submit" class="w-full rounded-lg bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">Enviar mi solicitud</button>
+    </form>
+    {% endif %}
+
+    <p class="mt-5 text-center text-sm text-gray-600">¿Ya tienes una cuenta? <a href="{% url 'login' %}" class="font-semibold text-blue-600 underline">Inicia sesión</a></p>
+  </div>
+</div>
+{% endblock %}

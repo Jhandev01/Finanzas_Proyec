@@ -24,11 +24,12 @@
       <section class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
         <p class="mb-1.5 text-sm font-semibold text-gray-700">Cliente</p>
         <div id="cliente-buscador" class="relative">
-          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre o DNI…" autocomplete="off"
+          <input id="buscar-cliente" type="search" placeholder="Buscar por nombre o DNI…" autocomplete="off" aria-describedby="ayuda-cliente"
                  role="combobox" aria-expanded="false" aria-controls="lista-clientes"
                  class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
           <ul id="lista-clientes" role="listbox" class="absolute left-0 right-0 z-20 mt-1 hidden max-h-64 overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg"></ul>
         </div>
+        <p id="ayuda-cliente" class="mt-1 text-xs leading-snug text-gray-500">Elige a quién vas a cobrarle. Debajo verás su mora, su interés y su capital por pagar.</p>
         <div id="cliente-elegido" class="hidden">
           <div class="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2.5">
             <div id="cliente-iniciales" class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700"></div>
@@ -80,20 +81,23 @@
           <label for="monto" class="mb-1.5 block text-sm font-semibold text-gray-700">Monto que entrega el cliente</label>
           <div class="relative">
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">S/</span>
-            <input id="monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-dinero="1"
+            <input id="monto" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" data-dinero="1" aria-describedby="ayuda-monto"
                    class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-lg font-semibold text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
           </div>
+          <p id="ayuda-monto" class="mt-1 text-xs leading-snug text-gray-500">Debe cubrir el total a cobrar. Si el cliente entrega más, el sistema calcula su vuelto.</p>
           <div id="rapidos" class="mt-2 flex flex-wrap gap-2"></div>
           <p id="monto-msg" class="mt-2 text-sm"></p>
         </div>
 
         <div>
           <p class="mb-1.5 text-sm font-semibold text-gray-700">Método de pago</p>
-          <div id="metodos" class="flex flex-wrap gap-2" role="radiogroup" aria-label="Método de pago"></div>
+          <div id="metodos" class="flex flex-wrap gap-2" role="radiogroup" aria-label="Método de pago" aria-describedby="ayuda-metodo"></div>
+          <p id="ayuda-metodo" class="mt-1 text-xs leading-snug text-gray-500">Elige cómo paga el cliente. Yape, Plin y transferencia piden el número de operación.</p>
           <div id="ref-bloque" class="mt-3 hidden">
             <label for="referencia" class="mb-1 block text-xs font-medium text-gray-600">N.° de operación (obligatorio en Yape, Plin y transferencia)</label>
-            <input id="referencia" type="text" maxlength="30" placeholder="Ej.: 84521973" autocomplete="off"
+            <input id="referencia" type="text" maxlength="30" placeholder="Ej.: 84521973" autocomplete="off" aria-describedby="ayuda-referencia"
                    class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+            <p id="ayuda-referencia" class="mt-1 text-xs leading-snug text-gray-500">Cópialo de la constancia del pago: de 4 a 30 letras, números o guiones.</p>
           </div>
         </div>
 

@@ -1,134 +1,90 @@
 {% extends "sales_finances/base.html" %}
-{% block title %}Estado de cuenta{% endblock %}
+{% block title %}Listado de pago · {{ cliente }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-8">
-    <div class="max-w-7xl mx-auto">
-        <div class="bg-white rounded-lg shadow-md p-6">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold text-gray-800">
-                    Estado de cuenta
-                </h2>
-                <div>
-                    {% if cliente_en_mora %}
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
-                            En mora
-                        </span>
-                    {% elif estado_cuenta.estado == 'PAGADO' %}
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                            Al día
-                        </span>
-                    {% else %}
-                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                            Pendiente de pago
-                        </span>
-                    {% endif %}
-                </div>
-            </div>
+<div class="mx-auto max-w-6xl space-y-5">
 
-            <!-- ============ RESUMEN ============ -->
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-4 mb-6">
-                <div class="bg-white rounded-lg shadow-md p-4">
-                    <p class="text-sm text-gray-500 mb-1">Saldo anterior</p>
-                    <p class="text-lg font-bold text-gray-900 mb-0">
-                        S/ {{ estado_cuenta.saldo_anterior|floatformat:2 }}
-                    </p>
-                </div>
-                <div class="bg-white rounded-lg shadow-md p-4">
-                    <p class="text-sm text-gray-500 mb-1">Cargos nuevos</p>
-                    <p class="text-lg font-bold text-gray-900 mb-0">
-                        S/ {{ estado_cuenta.cargos_nuevos|floatformat:2 }}
-                    </p>
-                </div>
-                <div class="bg-white rounded-lg shadow-md p-4">
-                    <p class="text-sm text-gray-500 mb-1">Interés + Mora</p>
-                    <p class="text-lg font-bold text-gray-900 mb-0">
-                        S/ {{ estado_cuenta.interes_compensatorio|add:estado_cuenta.interes_moratorio|floatformat:2 }}
-                    </p>
-                </div>
-                <div class="bg-white rounded-lg shadow-md p-4 border-l-4 border-blue-600">
-                    <p class="text-sm text-gray-500 mb-1">Total a pagar</p>
-                    <p class="text-xl font-bold text-blue-600 mb-1">
-                        S/ {{ estado_cuenta.total_a_pagar|floatformat:2 }}
-                    </p>
-                    <p class="text-sm text-gray-500 mb-0">
-                        vence {{ estado_cuenta.fecha_pago_pactada|date:"d/m/Y" }}
-                    </p>
-                </div>
-            </div>
-
-            <!-- ============ DETALLE ============ -->
-            <div class="bg-white rounded-lg shadow-md p-6">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-xl font-bold text-gray-800">Detalle del período</h2>
-                </div>
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Concepto
-                            </th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Descripción
-                            </th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Monto
-                            </th>
-                            <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                Estado
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
-                        {% for item in estado_cuenta.detalles_estado_cuenta.all %}
-                            <tr class="hover:bg-gray-50 {% if item.tipo_item == 'MORA' %}bg-red-50{% endif %}">
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                    {% if item.tipo_item == 'COMPRA' %}🛒 Compra
-                                    {% elif item.tipo_item == 'CUOTA' %}📅 Cuota
-                                    {% elif item.tipo_item == 'INTERES_COMP' %}💰 Interés compensatorio
-                                    {% else %}⚠️ Mora
-                                    {% endif %}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                    {{ item.descripcion }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
-                                    S/ {{ item.monto|floatformat:2 }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-center">
-                                    {% if item.tipo_item == 'MORA' %}
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
-                                            Mora
-                                        </span>
-                                    {% elif item.cuota.estado == 'PAGADA' %}
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                                            Pagada
-                                        </span>
-                                    {% else %}
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                                            Pendiente
-                                        </span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="4" class="px-6 py-4 text-sm text-gray-500 text-center">
-                                    Sin movimientos en este período.
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="mt-6 text-end">
-                <a href="{% url 'sales_finances:registrar_pago' %}?cliente_id={{ cliente.id }}"
-                   class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
-                    💵 Registrar pago de este cliente
-                </a>
-            </div>
-        </div>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <a href="{% url 'estado_cuenta_list' %}" class="text-sm text-blue-600">← Estados de cuenta</a>
+      <h1 class="mt-1 text-2xl font-bold text-gray-900">Listado de pago de {{ cliente }}</h1>
+      <p class="text-sm text-gray-500">DNI {{ cliente.documento }} · corte: día {{ cliente.dia_corte }} a las {{ cliente.hora_corte|time:"H:i" }} · pago: día {{ cliente.dia_pago }}</p>
     </div>
+    <a href="{% url 'sales_finances:registrar_pago' %}?cliente_id={{ cliente.id }}"
+       class="inline-block rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Registrar pago</a>
+  </div>
+
+  {% if historial|length > 1 %}
+  <nav class="flex flex-wrap gap-2" aria-label="Listados del cliente">
+    {% for e in historial %}
+      <a href="?listado={{ e.pk }}" {% if e.pk == estado_cuenta.pk %}aria-current="page"{% endif %}
+         class="rounded-full border px-4 py-1.5 text-sm {% if e.pk == estado_cuenta.pk %}border-blue-600 bg-blue-600 text-white{% else %}border-gray-300 bg-white text-gray-700 hover:bg-gray-50{% endif %}">
+        Corte {{ e.fecha_corte|date:"d/m/Y" }} · {{ e.get_estado_display }}
+      </a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  {% if estado_cuenta %}
+  <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-gray-700">
+        Fecha de corte: <strong>{{ estado_cuenta.fecha_corte|date:"d/m/Y" }}</strong> ·
+        Fecha de pago pactada: <strong>{{ estado_cuenta.fecha_pago_pactada|date:"d/m/Y" }}</strong>
+      </p>
+      <span class="rounded-full px-3 py-1 text-xs font-semibold
+        {% if estado_cuenta.estado == 'PAGADO' %}bg-green-100 text-green-800
+        {% elif estado_cuenta.estado == 'VENCIDO' %}bg-red-100 text-red-800
+        {% else %}bg-amber-100 text-amber-800{% endif %}">
+        {% if estado_cuenta.estado == 'GENERADO' %}Pendiente de pago{% else %}{{ estado_cuenta.get_estado_display }}{% endif %}
+      </span>
+    </div>
+
+    <dl class="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div><dt class="text-xs text-gray-500">Saldo anterior</dt><dd class="text-lg font-bold text-gray-900">S/ {{ estado_cuenta.saldo_anterior|floatformat:2 }}</dd></div>
+      <div><dt class="text-xs text-gray-500">Capital de este corte</dt><dd class="text-lg font-bold text-gray-900">S/ {{ estado_cuenta.cargos_nuevos|floatformat:2 }}</dd></div>
+      <div><dt class="text-xs text-gray-500">Interés hasta la fecha de pago</dt><dd class="text-lg font-bold text-gray-900">S/ {{ estado_cuenta.interes_compensatorio|floatformat:2 }}</dd></div>
+      <div><dt class="text-xs text-gray-500">Intereses por mora</dt><dd class="text-lg font-bold {% if estado_cuenta.interes_moratorio %}text-red-600{% else %}text-gray-900{% endif %}">S/ {{ estado_cuenta.interes_moratorio|floatformat:2 }}</dd></div>
+      <div><dt class="text-xs text-gray-500">Total {% if estado_cuenta.estado == 'PAGADO' %}pagado{% else %}a pagar{% endif %}</dt><dd class="text-xl font-bold text-blue-600">S/ {{ estado_cuenta.total_a_pagar|floatformat:2 }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
+    <table class="min-w-full text-sm">
+      <thead class="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500">
+        <tr>
+          <th class="px-5 py-3 font-medium">Concepto</th>
+          <th class="px-3 py-3 font-medium">Detalle (compras ordenadas por fecha)</th>
+          <th class="px-5 py-3 text-right font-medium">Monto</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 text-gray-900">
+        {% for item in detalles %}
+        <tr class="{% if item.tipo_item == 'MORA' %}bg-red-50 text-red-800{% endif %}">
+          <td class="whitespace-nowrap px-5 py-3 font-medium">{% if item.tipo_item == 'INTERES_COMP' %}Interés{% else %}{{ item.get_tipo_item_display }}{% endif %}</td>
+          <td class="px-3 py-3">{{ item.descripcion }}</td>
+          <td class="whitespace-nowrap px-5 py-3 text-right">S/ {{ item.monto|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot class="border-t border-gray-200 font-bold text-gray-900">
+        <tr>
+          <td class="px-5 py-3" colspan="2">Total</td>
+          <td class="whitespace-nowrap px-5 py-3 text-right">S/ {{ estado_cuenta.total_a_pagar|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+  {% else %}
+  <section class="rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
+    <h2 class="text-lg font-bold text-gray-900">Todavía no hay un listado por pagar</h2>
+    <p class="mt-2 text-sm text-gray-500">Se genera cuando pasa el corte y el cliente tiene algo que pagar en ese ciclo.</p>
+  </section>
+  {% endif %}
+
+  <p class="text-xs text-gray-500">
+    Próximo corte: {{ proximo_corte|date:"d/m/Y" }} a las {{ cliente.hora_corte|time:"H:i" }}, con pago el {{ proximo_pago|date:"d/m/Y" }}.
+    Las compras hechas desde esa hora pasan al ciclo siguiente. Si no se paga en la fecha pactada, la mora se agrega como un ítem aparte y aumenta con cada día de atraso.
+  </p>
 </div>
 {% endblock %}

@@ -13,8 +13,6 @@
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
-    <!-- Firebase scripts removed -->
-
     <!-- DaisyUI for Tailwind (optional, for better UI components) -->
     <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
 
@@ -26,72 +24,69 @@
     <!-- Navigation -->
     <nav class="bg-white border-b border-gray-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16">
-                <div class="flex">
+            <div class="flex h-16 items-center justify-between">
+                <div class="flex items-center">
                     <div class="flex-shrink-0">
                         <a href="{% url 'home' %}" class="flex items-center">
-                            <span class="text-xl font-bold text-gray-800">Sistema Financiero CrediLocal</span>
+                            <span class="text-xl font-bold text-gray-800"><span class="hidden text-xl xl:inline">Sistema Financiero </span>CrediLocal</span>
                         </a>
                     </div>
-                    <div class="hidden md:block">
-                        <div class="ml-10 flex items-baseline space-x-4">
+                    <div class="hidden flex-shrink-0 lg:block">
+                        <div class="ml-2 flex items-center whitespace-nowrap xl:ml-6 xl:space-x-1">
                             <a href="{% url 'home' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if request.path == '/' %}bg-blue-50 text-blue-600{% endif %}">Inicio</a>
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if request.path == '/' %}bg-blue-50 text-blue-600{% endif %}">Inicio</a>
                             {% if user.is_authenticated %}
                             {% if user.rol != 'CLIENTE' and user.rol != 'ADMIN_SISTEMA' %}
                             <a href="{% url 'sales_finances:registrar_venta' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path %}bg-blue-50 text-blue-600{% endif %}">Ventas</a>
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path %}bg-blue-50 text-blue-600{% endif %}">Ventas</a>
                             <a href="{% url 'catalog:producto_list' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'catalog' in request.path %}bg-blue-50 text-blue-600{% endif %}">Productos</a>
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'catalog' in request.path %}bg-blue-50 text-blue-600{% endif %}">Productos</a>
                             <a href="{% url 'sales_finances:cliente_list' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Clientes</a>
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Clientes{% if solicitudes_por_revisar %} <span class="ml-1 rounded-full bg-amber-400 px-1.5 text-xs font-bold" style="color:#111827 !important" title="Solicitudes por revisar">{{ solicitudes_por_revisar }}</span>{% endif %}</a>
                             <a href="{% url 'estado_cuenta_list' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'estado_cuenta' in request.path %}bg-blue-50 text-blue-600{% endif %}">Estado
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'estado_cuenta' in request.path %}bg-blue-50 text-blue-600{% endif %}">Estado
                                 de Cuenta</a>
                             {% endif %}
                             {% endif %}
                             {% if user.is_authenticated %}
                             {% if user.rol == 'ADMIN_SISTEMA' or user.is_superuser %}
                             <a href="{% url 'core:tienda_list' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'core' in request.path %}bg-blue-50 text-blue-600{% endif %}">Tiendas</a>
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if '/core/tienda' in request.path %}bg-blue-50 text-blue-600{% endif %}">Tiendas</a>
                             {% endif %}
                             {% endif %}
                             {% if user.is_authenticated %}
                             {% if user.rol == 'CLIENTE' %}
                             <a href="{% url 'sales_finances:dashboard_cliente' %}"
-                                class="px-3 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'dashboard_cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Mi
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'dashboard_cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Mi
                                 Cuenta</a>
                             {% endif %}
+                            {% if user.is_superuser or user.rol == 'ADMIN_SISTEMA' %}
+                            <a href="{% url 'core:bitacora' %}"
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'bitacora' in request.path %}bg-blue-50 text-blue-600{% endif %}">Bitácora</a>
                             {% endif %}
+                            {% endif %}
+                            <a href="{% url 'ayuda' %}"
+                                class="px-2 py-2 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if request.path == '/ayuda/' %}bg-blue-50 text-blue-600{% endif %}">Ayuda</a>
                         </div>
                     </div>
                 </div>
 
-                <div class="hidden md:block">
-                    <div class="ml-4 flex items-center md:ml-6">
+                <div class="hidden flex-shrink-0 lg:block">
+                    <div class="ml-2 flex items-center">
                         {% if user.is_authenticated %}
                         <div class="flex items-center">
-                            {% if user.first_name or user.last_name %}
-                            <div class="mr-3 text-sm font-medium text-gray-700">
-                                Hola, {{ user.first_name|default:user.email }}{% if user.tienda %} — {{ user.tienda.nombre }}{% endif %}
-                            </div>
-                            {% else %}
-                            <div class="mr-3 text-sm font-medium text-gray-700">
-                                Hola, {{ user.email }}{% if user.tienda %} — {{ user.tienda.nombre }}{% endif %}
-                            </div>
-                            {% endif %}
-
                             <!-- User dropdown -->
                             <div class="relative">
                                 <button id="user-menu-button"
                                     class="max-w-xs bg-white rounded-md text-sm p-2 flex items-center text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus-ring-offset-2 focus-ring-indigo-500">
                                     <span class="sr-only">Open user menu</span>
-                                    {% if user.first_name or user.last_name %}
-                                    <span class="truncate">{{ user.first_name|default:user.email }}</span>
-                                    {% else %}
-                                    <span class="truncate">{{ user.email }}</span>
-                                    {% endif %}
-                                    <svg class="-mr-1 ml-2 h-5 w-5" xmlns="http://www.w3.org/2000/svg"
+                                    {# Nombre y tienda en dos líneas; si son largos se recortan con "…" #}
+                                    <span class="flex min-w-0 flex-col text-left leading-tight"
+                                        title="{{ user.first_name|default:user.email }}{% if user.tienda %} — {{ user.tienda.nombre }}{% endif %}">
+                                        <span class="max-w-[5rem] xl:max-w-[8rem] truncate font-medium">{{ user.first_name|default:user.email }}</span>
+                                        {% if user.tienda %}<span class="max-w-[5rem] xl:max-w-[8rem] truncate text-xs">{{ user.tienda.nombre }}</span>{% endif %}
+                                    </span>
+                                    <svg class="-mr-1 ml-2 h-5 w-5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg"
                                         viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd"
                                             d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
@@ -103,6 +98,8 @@
                                 <div id="user-menu"
                                     class="hidden origin-top-right absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 focus:outline-none z-20">
                                     <div class="py-1">
+                                        <a href="{% url 'cambiar_clave' %}"
+                                            class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Cambiar contraseña</a>
                                         <a href="{% url 'logout' %}"
                                             class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Cerrar
                                             sesión</a>
@@ -119,7 +116,7 @@
                 </div>
 
                 <!-- Mobile menu button -->
-                <div class="-mr-2 flex items-center md:hidden">
+                <div class="-mr-2 flex items-center lg:hidden">
                     <button class="btn btn-square btn-ghost" aria-label="Open menu">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor" stroke-width="2">
@@ -132,7 +129,7 @@
     </nav>
 
     <!-- Mobile menu -->
-    <div id="mobile-menu" class="md:hidden">
+    <div id="mobile-menu" class="hidden lg:hidden">
         <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             {% if user.is_authenticated %}
             <a href="{% url 'home' %}"
@@ -144,7 +141,7 @@
             <a href="{% url 'catalog:producto_list' %}"
                 class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'catalog' in request.path %}bg-blue-50 text-blue-600{% endif %}">Productos</a>
             <a href="{% url 'sales_finances:cliente_list' %}"
-                class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Clientes</a>
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Clientes{% if solicitudes_por_revisar %} <span class="ml-1 rounded-full bg-amber-400 px-1.5 text-xs font-bold" style="color:#111827 !important" title="Solicitudes por revisar">{{ solicitudes_por_revisar }}</span>{% endif %}</a>
             <a href="{% url 'estado_cuenta_list' %}"
                 class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'estado_cuenta' in request.path %}bg-blue-50 text-blue-600{% endif %}">Estado
                 de Cuenta</a>
@@ -153,7 +150,7 @@
             {% if user.is_authenticated %}
             {% if user.rol == 'ADMIN_SISTEMA' or user.is_superuser %}
             <a href="{% url 'core:tienda_list' %}"
-                class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'core' in request.path %}bg-blue-50 text-blue-600{% endif %}">Tiendas</a>
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if '/core/tienda' in request.path %}bg-blue-50 text-blue-600{% endif %}">Tiendas</a>
             {% endif %}
             {% endif %}
             {% if user.is_authenticated %}
@@ -162,7 +159,13 @@
                 class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 {% if 'sales_finances' in request.path and 'dashboard_cliente' in request.path %}bg-blue-50 text-blue-600{% endif %}">Mi
                 Cuenta</a>
             {% endif %}
+            {% if user.is_superuser or user.rol == 'ADMIN_SISTEMA' %}
+            <a href="{% url 'core:bitacora' %}"
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900">Bitácora</a>
             {% endif %}
+            {% endif %}
+            <a href="{% url 'ayuda' %}"
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900">Ayuda</a>
 
             <div class="border-t border-gray-200 pt-3">
                 <div class="flex items-center px-3 py-2">
@@ -176,7 +179,9 @@
                     </div>
                     {% endif %}
                 </div>
-                <div class="px-3 py-2">
+                <div class="space-y-3 px-3 py-2">
+                    <a href="{% url 'cambiar_clave' %}"
+                        class="block w-full text-left text-sm font-medium text-gray-500 hover:bg-gray-100">Cambiar contraseña</a>
                     <a href="{% url 'logout' %}"
                         class="block w-full text-left text-sm font-medium text-gray-500 hover:bg-gray-100">Cerrar
                         sesión</a>

@@ -10,17 +10,18 @@ Reúne en una sola pantalla:
 """
 import calendar
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from .models import Cliente, CronogramaCuota, Mora, Venta
+from .models import Cliente, CronogramaCuota, Mora, SolicitudCredito, Venta
 from .utils_finance import (
+    anterior_fecha_con_dia,
     calcular_cronograma_frances,
     calcular_interes_compensatorio,
     proxima_fecha_con_dia,
@@ -71,31 +72,50 @@ def _tasa_legible(cliente):
 # Reglas de negocio
 # ---------------------------------------------------------------------------
 
-def condiciones_de_venta(cliente, hoy, tipo_pago):
-    """
-    Fecha de corte aplicable, días de gracia y primer vencimiento de una compra hecha 'hoy'.
+def momento_de_corte(cliente, fecha):
+    """Fecha y hora (de Lima) en que se cierra el ciclo."""
+    return timezone.make_aware(datetime.combine(fecha, cliente.hora_corte))
 
-    IMPORTANTE: replica exactamente el cálculo de _procesar_registro_venta (views.py)
-    para que la cuota simulada coincida con la que se cobra al registrar la venta.
-    Si se corrige esa regla (por ejemplo, gracia hasta la fecha de pago), hay que
-    cambiarla en los dos lugares o hacer que la venta use esta función.
+
+def condiciones_de_venta(cliente, momento, tipo_pago):
     """
-    fecha_corte = proxima_fecha_con_dia(hoy, cliente.dia_corte)
-    dias_gracia = (fecha_corte - hoy).days if hoy.day < cliente.dia_corte else 0
-    if tipo_pago == "CUOTAS":
-        primer_dia_mes_siguiente = date(
-            fecha_corte.year + (fecha_corte.month // 12), fecha_corte.month % 12 + 1, 1
-        )
-        primer_vencimiento = proxima_fecha_con_dia(primer_dia_mes_siguiente, cliente.dia_pago)
+    Fecha de corte aplicable, días de gracia y primer vencimiento de una compra hecha en
+    'momento' (fecha y hora; si solo llega una fecha, se toma el inicio de ese día).
+
+    Reglas del enunciado:
+    - Punto 5: entra en el ciclo si se hace ANTES de la fecha y hora de corte; si no,
+      pasa al mes siguiente. Se paga en la FECHA DE PAGO pactada, posterior a ese corte.
+    - Punto 4 (cuotas): los días entre la compra y esa fecha de pago son de gracia, y la
+      primera cuota vence un mes después.
+    Ejemplo del enunciado: compra 15/09, corte 20/09, pago 26/09 -> 11 días de gracia,
+    primera cuota 26/10.
+
+    IMPORTANTE: _procesar_registro_venta (views.py) usa esta misma función, así la cuota
+    simulada coincide con la que se cobra al registrar la venta.
+    """
+    if isinstance(momento, datetime):
+        momento = timezone.localtime(momento)
     else:
-        primer_vencimiento = fecha_corte
-    return fecha_corte, dias_gracia, primer_vencimiento
+        momento = timezone.make_aware(datetime.combine(momento, time.min))
+    hoy = momento.date()
+
+    fecha_corte = proxima_fecha_con_dia(hoy, cliente.dia_corte)
+    if momento >= momento_de_corte(cliente, fecha_corte):
+        fecha_corte = proxima_fecha_con_dia(fecha_corte + timedelta(days=1), cliente.dia_corte)
+    fecha_pago = proxima_fecha_con_dia(fecha_corte + timedelta(days=1), cliente.dia_pago)
+
+    if tipo_pago == "CUOTAS":
+        primera_cuota = proxima_fecha_con_dia(fecha_pago + timedelta(days=1), cliente.dia_pago)
+        return fecha_corte, (fecha_pago - hoy).days, primera_cuota
+    # A fin de mes no hay gracia: el interés corre desde la compra hasta la fecha de pago.
+    return fecha_corte, 0, fecha_pago
 
 
 def _obligaciones_pendientes(cliente):
     """
     Lista ordenada por fecha de todo lo que el cliente aún debe pagar (sin la mora).
-    Cada obligación trae: fecha, monto (capital + interés), capital e interés.
+    Cada obligación trae: fecha en que vence, monto (capital + interés), capital, interés,
+    la venta, la fecha de compra y la fecha de corte del listado en que se cobra.
     La usan el panel del cliente y la pantalla de cobranza, para que ambos muestren
     exactamente los mismos montos.
     """
@@ -119,6 +139,11 @@ def _obligaciones_pendientes(cliente):
                 "interes": redondear_monto(interes),
                 "tipo": "cuota",
                 "objeto": cuota,
+                "venta": cuota.venta,
+                "fecha_compra": _fecha_local(cuota.venta.fecha_hora),
+                # La cuota se cobra en el listado del último corte anterior a su vencimiento.
+                "fecha_corte": anterior_fecha_con_dia(
+                    cuota.fecha_vencimiento - timedelta(days=1), cliente.dia_corte),
                 "descripcion": f"Cuota {cuota.num_cuota} de {cuota.venta.num_cuotas} · venta #{cuota.venta_id}",
             })
 
@@ -138,6 +163,9 @@ def _obligaciones_pendientes(cliente):
             "interes": redondear_monto(interes),
             "tipo": "compra",
             "objeto": venta,
+            "venta": venta,
+            "fecha_compra": _fecha_local(venta.fecha_hora),
+            "fecha_corte": venta.fecha_corte_aplicable,
             "descripcion": f"Compra a fin de mes · venta #{venta.id}",
         })
 
@@ -184,10 +212,17 @@ def _opciones_de_cuotas(cliente):
 def dashboard_cliente(request):
     cliente = Cliente.objects.filter(usuario=request.user).select_related("tienda").first()
     if cliente is None:
+        # Quien se inscribió y aún no tiene crédito solo ve el estado de su solicitud.
+        if SolicitudCredito.objects.filter(usuario=request.user).exclude(
+                estado=SolicitudCredito.Estado.ACEPTADA).exists():
+            return redirect("sales_finances:mi_solicitud")
         # Usuarios de la tienda o del sistema no tienen un perfil de cliente.
         return render(request, "sales_finances/dashboard_cliente.html", {"sin_cliente": True})
 
-    hoy = timezone.localdate()
+    ahora = timezone.localtime()
+    hoy = ahora.date()
+    from .services import actualizar_moras   # aquí, para evitar una importación circular
+    actualizar_moras(cliente, hoy)
     obligaciones = _obligaciones_pendientes(cliente)
     mora = _mora_pendiente(cliente)
 
@@ -300,8 +335,8 @@ def dashboard_cliente(request):
         })
 
     # ¿Cuándo pagaría una compra hecha hoy? (mismas reglas que "Registrar venta")
-    corte_hoy, gracia_hoy, venc_fin_mes = condiciones_de_venta(cliente, hoy, "FIN_MES")
-    _, gracia_cuotas, primera_cuota = condiciones_de_venta(cliente, hoy, "CUOTAS")
+    corte_hoy, _, venc_fin_mes = condiciones_de_venta(cliente, ahora, "FIN_MES")
+    _, gracia_cuotas, primera_cuota = condiciones_de_venta(cliente, ahora, "CUOTAS")
     compra_hoy = {
         "hoy": _etiqueta_fecha(hoy),
         "corte": _etiqueta_fecha(corte_hoy),
@@ -399,11 +434,12 @@ def simular_compra(request):
             "mensaje": f"Tu crédito permite hasta {cliente.max_meses_credito} cuotas.",
         })
 
-    hoy = timezone.localdate()
+    ahora = timezone.localtime()
+    hoy = ahora.date()
     tasa, tipo_tasa = cliente.tasa_interes, cliente.tipo_tasa_interes
 
     if cuotas == 1:
-        _, _, vencimiento = condiciones_de_venta(cliente, hoy, "FIN_MES")
+        _, _, vencimiento = condiciones_de_venta(cliente, ahora, "FIN_MES")
         dias = max((vencimiento - hoy).days, 0)
         interes = calcular_interes_compensatorio(monto, tasa, tipo_tasa, dias, cliente.capitalizacion)
         pagos = [{"fecha": vencimiento.isoformat(), "etiqueta": _etiqueta_fecha(vencimiento),
@@ -411,7 +447,7 @@ def simular_compra(request):
         interes_total = interes
         dias_gracia = 0
     else:
-        _, dias_gracia, vencimiento = condiciones_de_venta(cliente, hoy, "CUOTAS")
+        _, dias_gracia, vencimiento = condiciones_de_venta(cliente, ahora, "CUOTAS")
         resultado = calcular_cronograma_frances(
             monto_capital=monto, tasa=tasa, tipo_tasa=tipo_tasa,
             num_cuotas=cuotas, dias_gracia=dias_gracia, capitalizacion=cliente.capitalizacion,
