@@ -152,5 +152,5 @@ LOGIN_URL = 'login'
 
 # Ayuda y asistencia técnica: contacto que se muestra en /ayuda/.
 # Dejar vacío para no mostrar correo; completar con el correo de soporte del equipo.
-SOPORTE_EMAIL = ''
+SOPORTE_EMAIL = 'soporte@gmail.com'
 SOPORTE_HORARIO = 'lunes a viernes, de 9:00 a 18:00'
